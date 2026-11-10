@@ -312,8 +312,8 @@ int LibRaw::parseCR3_CTMD(short trackNum)
           }
           if (callbacks.exif_cb)
           {
+            INT64 savepos = ifp->tell(); // savepos before 8byte unwind: next code will unwind too
             fseek(ifp, -8L, SEEK_CUR); // unwind order + bad_hdr() check
-            INT64 savepos = ifp->tell();
             callbacks.exif_cb(callbacks.exifparser_data, (tItem << 20) | 0x80000 | 0x927c, 7, lTag-8, order, ifp, 
 				track.MediaOffset + relpos_inBox + 8);
             fseek(ifp, savepos, SEEK_SET);
