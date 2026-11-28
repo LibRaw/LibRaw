@@ -804,7 +804,14 @@ int LibRaw::parse_tiff_ifd(INT64 base)
       break;
     case 0x828d: /* 33421, CFARepeatPatternDim */
       if (get2() == 6 && get2() == 6)
+      {
+        /* A well-formed file follows this tag with 0x828e (CFAPattern),
+         * which fills xtrans below; zero it here too so a truncated or
+         * reordered file that omits 0x828e leaves fcol() reading a
+         * defined pattern instead of uninitialized memory. */
         tiff_ifd[ifd].t_filters = filters = 9;
+        memset(xtrans, 0, sizeof(xtrans));
+      }
       break;
     case 0x828e: /* 33422, CFAPattern */
       if (filters == 9)
