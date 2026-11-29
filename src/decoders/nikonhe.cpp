@@ -1042,6 +1042,10 @@ err_code_t nikonhe_init_image_data(nikonhe_image *img)
         img->line_stride += 2 * img->semi_comp_chunks[comp];
         n_semi_comp_width_grp += img->semi_comp_chunks[comp] >> 2;
     }
+	// line_stride + 2 * img->semi_comp_chunks[0] used as Cr pointer, so we need at least 2x
+    if (img->line_stride < 4 * img->semi_comp_chunks[0]) 
+		img->line_stride = 4 * img->semi_comp_chunks[0];
+
     img->pkt_grp = 2 * n_semi_comp_width_grp * img->v_lines;
     if (img->ppoc == NIKONHE_PPOC_RPBC)
     {
@@ -2746,7 +2750,10 @@ err_code_t calc_tile_data_offsets(
             {
                 // start of a new slice
                 len_slice = len_slice_ext;
-                uint16_t* fp = (uint16_t*)(dec->data_buf + len_slice_ext + bofs);
+				size_t datalen = len_slice_ext + bofs;
+				if(datalen > dec->data_len - 3)
+                  return NIKONHE_GENERIC_ERROR;
+                uint16_t *fp = (uint16_t *)(dec->data_buf + len_slice_ext + bofs);
                 if (!fp)
                     return NIKONHE_GENERIC_ERROR;
                 uint16_t size_word = be16(fp[1]);
@@ -2757,7 +2764,12 @@ err_code_t calc_tile_data_offsets(
                     return NIKONHE_GENERIC_ERROR;
                 len_slice_ext += 6;
             }
-            const uint8_t* fp = dec->data_buf + len_slice_ext + bofs;
+
+			size_t dataoff = len_slice_ext + bofs;
+            if (dataoff > dec->data_len - 3)
+              return NIKONHE_GENERIC_ERROR;
+
+			const uint8_t* fp = dec->data_buf + len_slice_ext + bofs;
 
             if (!fp)
                 return NIKONHE_GENERIC_ERROR;
@@ -2765,6 +2777,10 @@ err_code_t calc_tile_data_offsets(
             len_slice_ext += precinct_header_size(img) +
                              ((fp[0] << 16) | (fp[1] << 8) | fp[2]);
         }
+
+		if(bofs + 6 > dec->data_len)
+          return NIKONHE_GENERIC_ERROR;
+
         tile_in_data[i].in_buf= dec->data_buf + bofs + 6;
         if (!tile_in_data[i].in_buf)
             return NIKONHE_GENERIC_ERROR;
@@ -2993,6 +3009,10 @@ void LibRaw::nikon_he_load_raw()
 
     if (rv != NIKONHE_SUCCESS)
         throw LIBRAW_EXCEPTION_DECODE_RAW;
+
+	if (get_gamma_lut_size(&decoder->img.gamma_data) >
+        sizeof(decoder->gamma_lut.lut) / sizeof(decoder->gamma_lut.lut[0]))
+      throw LIBRAW_EXCEPTION_DECODE_RAW;
 
     unsigned rwidth = get_image_width(decoder);
     unsigned rheight = get_image_height(decoder);
