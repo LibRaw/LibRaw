@@ -279,6 +279,9 @@
     <ClInclude Include="..\internal\libraw_internal_funcs.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\internal\libraw_parallel_rows.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\libraw\libraw_types.h">
       <Filter>Header Files</Filter>
     </ClInclude>

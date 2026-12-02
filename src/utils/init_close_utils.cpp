@@ -88,6 +88,7 @@ LibRaw::LibRaw(unsigned int flags, unsigned cabi) : memmgr(1024), _caller_abi_pa
   imgdata.rawparams.specials = 0; /* was inverted : LIBRAW_PROCESSING_DP2Q_INTERPOLATERG |      LIBRAW_PROCESSING_DP2Q_INTERPOLATEAF; */
   imgdata.rawparams.options = LIBRAW_RAWOPTIONS_CONVERTFLOAT_TO_INT;
   imgdata.rawparams.cr3_maxframes = 256;
+  imgdata.rawparams.p1_threads = 1; /* Phase One: serial unless asked */
   imgdata.rawparams.sony_arw2_posterization_thr = 0;
   imgdata.rawparams.max_raw_memory_mb = LIBRAW_MAX_ALLOC_MB_DEFAULT;
   imgdata.params.green_matching = 0;

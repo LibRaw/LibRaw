@@ -990,6 +990,10 @@ typedef unsigned long long UINT64;
       /* Custom camera list */
       char **custom_camera_strings;
 	  int cr3_maxframes;
+      /* Worker threads for the Phase One
+         decode and corrections. 0 or 1 (the default) = upstream's serial
+         code; N > 1 = up to N workers. */
+      int p1_threads;
   }libraw_raw_unpack_params_t;
 
   typedef struct

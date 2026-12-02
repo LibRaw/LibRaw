@@ -13,6 +13,7 @@ HEADERS=../libraw/libraw.h \
 	../internal/defines.h \
 	../internal/var_defines.h \
 	../internal/libraw_internal_funcs.h \
+	../internal/libraw_parallel_rows.h \
 	../internal/dcraw_defs.h ../internal/dcraw_fileio_defs.h \
 	../internal/dmp_include.h ../internal/libraw_cxx_defs.h \
 	../internal/x3f_tools.h 

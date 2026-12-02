@@ -230,6 +230,7 @@
     <ClInclude Include="..\libraw\libraw_datastream.h" />
     <ClInclude Include="..\libraw\libraw_internal.h" />
     <ClInclude Include="..\internal\libraw_internal_funcs.h" />
+    <ClInclude Include="..\internal\libraw_parallel_rows.h" />
     <ClInclude Include="..\libraw\libraw_types.h" />
     <ClInclude Include="..\libraw\libraw_version.h" />
     <ClInclude Include="..\internal\var_defines.h" />

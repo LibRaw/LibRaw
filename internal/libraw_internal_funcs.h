@@ -214,12 +214,14 @@ it under the terms of the one of two licenses as you choose:
 //int         bayer (unsigned row, unsigned col);
 	int         p1raw(unsigned,unsigned);
 	void        phase_one_flat_field (int is_float, int nc);
+	int         phase_one_flat_field_parallel(int is_float, int nc, const ushort *head, unsigned wide, unsigned high);
 	int 	    p1rawc(unsigned row, unsigned col, unsigned& count);
 	void 	    phase_one_fix_col_pixel_avg(unsigned row, unsigned col);
 	void 	    phase_one_fix_pixel_grad(unsigned row, unsigned col);
 	void        phase_one_load_raw();
 	unsigned    ph1_bits (int nbits);
 	void        phase_one_load_raw_c();
+	int         phase_one_load_raw_c_parallel(const void *offsetTable);
     void		phase_one_load_raw_s();
 	void        hasselblad_load_raw();
 	void        leaf_hdr_load_raw();

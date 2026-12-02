@@ -16,6 +16,8 @@
 
  */
 
+/* Before the LibRaw headers, whose macros clash with system headers. */
+#include "../../internal/libraw_parallel_rows.h"
 #include "../../internal/libraw_cxx_defs.h"
 
 
@@ -46,7 +48,34 @@ int LibRaw::phase_one_subtract_black(ushort *src, ushort *dest)
         O.user_cblack[1] <= -1000000 && O.user_cblack[2] <= -1000000 &&
         O.user_cblack[3] <= -1000000)
     {
-      if (!imgdata.rawdata.ph1_cblack || !imgdata.rawdata.ph1_rblack)
+      if (imgdata.rawparams.p1_threads > 1)
+      {
+        /* p1_threads > 1: the same arithmetic as below, in
+           row chunks on several workers. No allocation; src may equal dest. */
+        const int bl = imgdata.color.phase_one_data.t_black;
+        const bool perLine = imgdata.rawdata.ph1_cblack && imgdata.rawdata.ph1_rblack;
+        const int splitCol = imgdata.rawdata.color.phase_one_data.split_col;
+        const int splitRow = imgdata.rawdata.color.phase_one_data.split_row;
+        const int rw = S.raw_width, rh = S.raw_height;
+        const int units = (rh + 31) / 32;
+        checkCancel();
+        libraw_parallel_for(units, libraw_parallel_workers(imgdata.rawparams.p1_threads, units),
+                            [&](int, int unit) {
+          const int rowEnd = unit * 32 + 32 < rh ? unit * 32 + 32 : rh;
+          for (int row = unit * 32; row < rowEnd; row++)
+            for (int col = 0; col < rw; col++)
+            {
+              int idx = row * rw + col;
+              int val = int(src[idx]) - bl;
+              if (perLine)
+                val += imgdata.rawdata.ph1_cblack[row][col >= splitCol] +
+                       imgdata.rawdata.ph1_rblack[col][row >= splitRow];
+              dest[idx] = val > 0 ? val : 0;
+            }
+        });
+        checkCancel();
+      }
+      else if (!imgdata.rawdata.ph1_cblack || !imgdata.rawdata.ph1_rblack)
       {
         int bl = imgdata.color.phase_one_data.t_black;
         for (int row = 0; row < S.raw_height; row++)

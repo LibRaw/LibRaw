@@ -110,6 +110,9 @@ public:
   virtual void buffering_off() {}
   virtual void buffering_on() {}
   virtual bool is_buffered() { return false; }
+  /* A pointer to [off, off+len) when the whole
+     stream is in memory, else NULL (the caller reads a copy). */
+  virtual const void *memory_view(INT64, size_t) { return NULL; }
   /* reimplement in subclass to use parallel access in xtrans_load_raw() if
    * OpenMP is not used */
   virtual int lock() { return 1; } /* success */
@@ -277,6 +280,12 @@ public:
   virtual int seek(INT64 o, int whence);
   virtual INT64 tell();
   virtual INT64 size() { return streamsize; }
+  virtual const void *memory_view(INT64 off, size_t len)
+  {
+    if (off < 0 || (size_t)off > streamsize || len > streamsize - (size_t)off)
+      return NULL;
+    return buf + off;
+  }
   virtual char *gets(char *s, int sz);
   virtual int scanf_one(const char *fmt, void *val);
   virtual int get_char()

@@ -49,7 +49,8 @@ HEADERS=libraw/libraw.h libraw/libraw_alloc.h libraw/libraw_const.h \
   libraw/libraw_types.h libraw/libraw_version.h \
   internal/dcraw_defs.h internal/dcraw_fileio_defs.h internal/defines.h \
   internal/dmp_include.h internal/libraw_cameraids.h internal/libraw_cxx_defs.h \
-  internal/libraw_internal_funcs.h internal/var_defines.h internal/x3f_tools.h
+  internal/libraw_internal_funcs.h internal/libraw_parallel_rows.h \
+  internal/var_defines.h internal/x3f_tools.h
 
 LIB_OBJECTS= object/libraw_datastream.o object/libraw_c_api.o \
   object/cameralist.o object/fuji_compressed.o \

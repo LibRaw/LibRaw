@@ -16,6 +16,9 @@
 
  */
 
+/* Before dcraw_defs.h, whose macros (mask, order, ...) clash
+   with system headers. */
+#include "../../internal/libraw_parallel_rows.h"
 #include "../../internal/dcraw_defs.h"
 
 inline uint32_t abs32(int32_t x)
@@ -145,6 +148,9 @@ void LibRaw::phase_one_flat_field(int is_float, int nc)
     return;
   wide = head[2] / head[4] + (head[2] % head[4] != 0);
   high = head[3] / head[5] + (head[3] % head[5] != 0);
+  if (imgdata.rawparams.p1_threads > 1 &&
+      phase_one_flat_field_parallel(is_float, nc, head, wide, high))
+    return;
   mrow = (float *)calloc(nc * wide, sizeof *mrow);
   for (y = 0; y < high; y++)
   {
@@ -193,6 +199,137 @@ void LibRaw::phase_one_flat_field(int is_float, int nc)
     }
   }
   free(mrow);
+}
+
+/* phase_one_flat_field with the column work
+   spread over rows in parallel, bit-identical to the serial code above.
+
+   The serial code keeps one running row of gains (mrow: values at even c,
+   per-row deltas at odd c) and adds the delta to it after every row it
+   applies. Here that running sum is advanced serially, exactly as upstream
+   does it, and a copy of mrow is kept at the start of every block row. A
+   worker that applies row r of block y starts from block y's copy and replays
+   the same additions up to r, so every row sees the same floats as in the
+   serial code whatever the block size. Only the per-column application runs
+   in parallel; each row is written by exactly one worker.
+
+   The grid is bounded by the sensor and by the bytes left in the file before
+   anything is allocated (a crafted header cannot ask for gigabytes), and
+   all scratch memory is allocated before the parallel loop.
+
+   Returns 0, having read nothing, when the copies would exceed 64 MB (the
+   caller then runs the serial code); 1 when the field has been applied.
+   Throws LIBRAW_EXCEPTION_IO_CORRUPT or _IO_EOF for a grid that cannot be
+   real. */
+int LibRaw::phase_one_flat_field_parallel(int is_float, int nc, const ushort *head,
+                                          unsigned wide, unsigned high)
+{
+  if (wide > unsigned(raw_width) + 1 || high > unsigned(raw_height) + 1)
+    throw LIBRAW_EXCEPTION_IO_CORRUPT;
+  const INT64 cellBytes = INT64(nc / 2) * (is_float ? 4 : 2);
+  const INT64 left = ifp->size() - ifp->tell();
+  if (left < 0 || INT64(wide) * INT64(high) * cellBytes > left)
+    throw LIBRAW_EXCEPTION_IO_EOF;
+  const size_t stride = size_t(nc) * wide;
+  if (high < 2)
+    return 0; /* nothing is applied; let the serial code consume the grid */
+  if (UINT64(stride) * (high - 1) * sizeof(float) > (UINT64(64) << 20))
+    return 0;
+
+  struct Block
+  {
+    unsigned first, count;
+  };
+  std::vector<float> mrow(stride, 0.f);
+  std::vector<float> snapshots(stride * (high - 1));
+  std::vector<Block> blocks(high - 1);
+  const unsigned rowLimit = unsigned(head[1] + head[3] - head[5]);
+  unsigned x, y, c;
+  for (y = 0; y < high; y++)
+  {
+    checkCancel();
+    for (x = 0; x < wide; x++)
+      for (c = 0; c < (unsigned)nc; c += 2)
+      {
+        float num = is_float ? getrealf(LIBRAW_EXIFTAG_TYPE_FLOAT) : float(get2()) / 32768.f;
+        if (y == 0)
+          mrow[c * wide + x] = num;
+        else
+          mrow[(c + 1) * wide + x] = (num - mrow[c * wide + x]) / head[5];
+      }
+    if (y == 0)
+      continue;
+    const unsigned rend = head[1] + y * head[5];
+    Block &b = blocks[y - 1];
+    b.first = rend - head[5];
+    b.count = 0;
+    for (unsigned row = b.first; row < raw_height && row < rend && row < rowLimit; row++)
+      b.count++;
+    std::copy(mrow.begin(), mrow.end(), snapshots.begin() + stride * (y - 1));
+    for (unsigned k = 0; k < b.count; k++)
+      for (x = 0; x < wide; x++)
+        for (c = 0; c < (unsigned)nc; c += 2)
+          mrow[c * wide + x] += mrow[(c + 1) * wide + x];
+  }
+
+  /* Units of at most 32 rows, never spanning two blocks. */
+  struct Unit
+  {
+    unsigned block, first, count;
+  };
+  std::vector<Unit> units;
+  for (y = 0; y + 1 < high; y++)
+    for (unsigned k = 0; k < blocks[y].count; k += 32)
+    {
+      Unit u = {y, k, blocks[y].count - k < 32 ? blocks[y].count - k : 32};
+      units.push_back(u);
+    }
+  const int workers = libraw_parallel_workers(imgdata.rawparams.p1_threads, int(units.size()));
+  std::vector<float> scratch(stride * workers);
+  const unsigned colLimit = unsigned(head[0] + head[2] - head[4]);
+  checkCancel();
+  libraw_parallel_for(int(units.size()), workers, [&](int worker, int index) {
+    const Unit &u = units[index];
+    float *m = scratch.data() + stride * worker;
+    std::copy(snapshots.begin() + stride * u.block, snapshots.begin() + stride * (u.block + 1), m);
+    for (unsigned k = 0; k < u.first; k++)
+      for (unsigned xx = 0; xx < wide; xx++)
+        for (unsigned cc = 0; cc < (unsigned)nc; cc += 2)
+          m[cc * wide + xx] += m[(cc + 1) * wide + xx];
+    float mult[4];
+    for (unsigned k = u.first; k < u.first + u.count; k++)
+    {
+      const unsigned row = blocks[u.block].first + k;
+      for (unsigned xx = 1; xx < wide; xx++)
+      {
+        for (unsigned cc = 0; cc < (unsigned)nc; cc += 2)
+        {
+          mult[cc] = m[cc * wide + xx - 1];
+          mult[cc + 1] = (m[cc * wide + xx] - mult[cc]) / head[4];
+        }
+        const unsigned cend = head[0] + xx * head[4];
+        for (unsigned col = cend - head[4]; col < raw_width && col < cend && col < colLimit; col++)
+        {
+          /* FC() only reads the low bits of its arguments; masking them
+             first gives the serial code's result without shifting a
+             negative int when the grid starts inside the margins. */
+          unsigned cc = nc > 2 ? FC(int((row - top_margin) & 7u), int((col - left_margin) & 1u)) : 0;
+          if (!(cc & 1))
+          {
+            cc = unsigned(RAW(row, col) * mult[cc]);
+            RAW(row, col) = LIM(cc, 0, 65535);
+          }
+          for (cc = 0; cc < (unsigned)nc; cc += 2)
+            mult[cc] += mult[cc + 1];
+        }
+      }
+      for (unsigned xx = 0; xx < wide; xx++)
+        for (unsigned cc = 0; cc < (unsigned)nc; cc += 2)
+          m[cc * wide + xx] += m[(cc + 1) * wide + xx];
+    }
+  });
+  checkCancel();
+  return 1;
 }
 
 int LibRaw::phase_one_correct()
@@ -677,6 +814,28 @@ void LibRaw::phase_one_load_raw_c()
 
   for (i = 0; i < 256; i++)
     curve[i] = ushort(float(i * i) / 3.969f + 0.5f);
+  if (imgdata.rawparams.p1_threads > 1)
+  {
+    /* p1_threads > 1: decode the rows in parallel; 0 means a
+       row depends on the one before it, so the serial loop below redoes the
+       whole frame. */
+    int done;
+    try
+    {
+      done = phase_one_load_raw_c_parallel(offset);
+    }
+    catch (...)
+    {
+      free(pixel);
+      throw;
+    }
+    if (done)
+    {
+      free(pixel);
+      maximum = 0xfffc - ph1.t_black;
+      return;
+    }
+  }
   try
   {
     for (row = 0; row < raw_height; row++)
@@ -720,6 +879,153 @@ void LibRaw::phase_one_load_raw_c()
   }
   free(pixel);
   maximum = 0xfffc - ph1.t_black;
+}
+
+/* phase_one_load_raw_c with the rows decoded in
+   parallel, bit-identical to the serial loop.
+
+   Every row starts at its own offset (offset[]) and resets the bit reader,
+   so a row is independent of the others except for one thing: the serial
+   loop carries the code lengths len[] from the end of one row into the next,
+   and a row whose first block keeps the previous length reads them. When
+   raw_width is not a multiple of 8 every row ends with len = 14, so a row
+   after the first starts with exactly that. Otherwise a row that reads len[]
+   before setting it is detected and the function returns 0, and the caller
+   decodes the whole frame serially. Row 0 has no previous row (upstream would
+   read an uninitialised value), so that case is a corrupt file.
+
+   The compressed span is read once into memory, or used in place when the
+   stream is an in-memory buffer. A short read of the span, or a row that
+   needs bits past the end of the file, throws LIBRAW_EXCEPTION_IO_EOF: a
+   truncated file fails instead of decoding as 0xff fill. Workers allocate
+   nothing; data errors are collected and raised after the loop. */
+int LibRaw::phase_one_load_raw_c_parallel(const void *offsetTable)
+{
+  static const int length[] = {8, 7, 6, 9, 11, 10, 5, 12, 14, 13};
+  /* The caller's offset table sits right after raw_width shorts, so it is
+     misaligned for an odd width; copy it as bytes into an aligned table. */
+  std::vector<int> offsets(raw_height);
+  memcpy(offsets.data(), offsetTable, sizeof(int) * raw_height);
+  INT64 lo = offsets[0], hi = offsets[0];
+  for (int r = 1; r < raw_height; r++)
+  {
+    if (offsets[r] < lo)
+      lo = offsets[r];
+    if (offsets[r] > hi)
+      hi = offsets[r];
+  }
+  const INT64 fsize = ifp->size();
+  const INT64 start = data_offset + lo;
+  /* A row needs at most 140 bits per 8 pixels; 3 bytes per pixel covers it. */
+  INT64 end = data_offset + hi + INT64(raw_width) * 3 + 64;
+  if (start < 0 || start >= fsize || data_offset + hi >= fsize)
+    throw LIBRAW_EXCEPTION_IO_CORRUPT;
+  if (end > fsize)
+    end = fsize;
+  const size_t span = size_t(end - start);
+  const uchar *base = (const uchar *)ifp->memory_view(start, span);
+  std::vector<uchar> copy;
+  if (!base)
+  {
+    copy.resize(span);
+    fseek(ifp, start, SEEK_SET);
+    if (fread(copy.data(), 1, span, ifp) != span)
+      throw LIBRAW_EXCEPTION_IO_EOF;
+    base = copy.data();
+  }
+  const short ord = order;
+  const int fmt = ph1.format;
+  const bool carriedLen = (raw_width & 7) != 0;
+  std::atomic<int> dataError(0), truncated(0), dependent(0), dependentFirst(0);
+  const int rowsPerUnit = 16;
+  const int units = (raw_height + rowsPerUnit - 1) / rowsPerUnit;
+  checkCancel();
+  libraw_parallel_for(units, libraw_parallel_workers(imgdata.rawparams.p1_threads, units),
+                      [&](int, int unit) {
+    const int rowEnd = unit * rowsPerUnit + rowsPerUnit < raw_height ? unit * rowsPerUnit + rowsPerUnit
+                                                                    : int(raw_height);
+    for (int row = unit * rowsPerUnit; row < rowEnd; row++)
+    {
+      if (dependent.load(std::memory_order_relaxed) || truncated.load(std::memory_order_relaxed))
+        return;
+      const uchar *p = base + (data_offset + offsets[row] - start);
+      const uchar *const pend = base + span;
+      UINT64 bitbuf = 0;
+      int vbits = 0;
+      bool past = false;
+      auto bits = [&](int nbits) -> unsigned {
+        if (nbits == 0)
+          return 0;
+        if (vbits < nbits)
+        {
+          uchar w[4] = {0xff, 0xff, 0xff, 0xff};
+          if (pend - p >= 4)
+          {
+            memcpy(w, p, 4);
+            p += 4;
+          }
+          else
+            past = true;
+          bitbuf = bitbuf << 32 | libraw_sget4_static(ord, w);
+          vbits += 32;
+        }
+        unsigned c = unsigned((bitbuf << (64 - vbits) >> (64 - nbits)) & 0xffffffff);
+        vbits -= nbits;
+        return c;
+      };
+      ushort *out = &RAW(row, 0);
+      int pred[2] = {0, 0}, len[2], i, j;
+      len[0] = len[1] = (carriedLen && row > 0) ? 14 : 0;
+      for (int col = 0; col < raw_width; col++)
+      {
+        if (col >= (raw_width & -8))
+          len[0] = len[1] = 14;
+        else if ((col & 7) == 0)
+          for (i = 0; i < 2; i++)
+          {
+            for (j = 0; j < 5 && !bits(1); j++)
+              ;
+            if (j--)
+              len[i] = length[j * 2 + bits(1)];
+          }
+        if ((i = len[col & 1]) == 0)
+        {
+          dependent.store(1, std::memory_order_relaxed);
+          if (row == 0)
+            dependentFirst.store(1, std::memory_order_relaxed);
+          return;
+        }
+        ushort v;
+        if (i == 14)
+          v = pred[col & 1] = bits(16);
+        else
+          v = pred[col & 1] += bits(i) + 1 - (1 << (i - 1));
+        if (pred[col & 1] >> 16)
+          dataError.store(1, std::memory_order_relaxed);
+        if (fmt == 5 && v < 256)
+          v = curve[v];
+        out[col] = fmt == 8 ? v : ushort(v << 2);
+      }
+      if (past)
+      {
+        truncated.store(1, std::memory_order_relaxed);
+        return;
+      }
+    }
+  });
+  checkCancel();
+  if (truncated.load() && fsize == end)
+    throw LIBRAW_EXCEPTION_IO_EOF;
+  if (truncated.load() || dependentFirst.load())
+    throw LIBRAW_EXCEPTION_IO_CORRUPT;
+  if (dependent.load())
+    return 0;
+  if (dataError.load())
+  {
+    fseek(ifp, start, SEEK_SET);
+    derror();
+  }
+  return 1;
 }
 
 void LibRaw::hasselblad_load_raw()
