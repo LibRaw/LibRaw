@@ -627,8 +627,11 @@ int LibRaw::parseCR3(UINT64 oAtomList,
     {
       nTrack++;
       TrackType = 0;
-      if (nTrack >= LIBRAW_CRXTRACKS_MAXCOUNT)
-        break;
+	  if (nTrack >= LIBRAW_CRXTRACKS_MAXCOUNT)
+	  {
+        err = -14;
+        goto fin;
+	  }
     }
     if (!strcmp(AtomNameStack, "moovuuid"))
     {
