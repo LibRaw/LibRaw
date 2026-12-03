@@ -2705,6 +2705,13 @@ void LibRaw::crxLoadRaw()
   if (libraw_internal_data.unpacker_data.data_size < (unsigned)hdr.mdatHdrSize)
     derror();
 
+  // check mdatHdrSize against remaining file size and memory limit
+  if (libraw_internal_data.internal_data.input->size() - libraw_internal_data.unpacker_data.data_offset < INT64(hdr.mdatHdrSize))
+	  throw LIBRAW_EXCEPTION_IO_EOF;
+
+  if(INT64(hdr.mdatHdrSize) > INT64(imgdata.rawparams.max_raw_memory_mb) * INT64(1024 * 1024))
+    throw LIBRAW_EXCEPTION_TOOBIG;
+
   img.input = libraw_internal_data.internal_data.input;
 
   // update sizes for the planes
