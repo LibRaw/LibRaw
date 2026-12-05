@@ -1404,6 +1404,8 @@ static SonyArw6DecodedTile sony_arw6_decode_stream_tile(const uchar *stream,
   const int low_start = guarded_height ? 1 : 0;
   const int low_count = low_rows - low_start;
 
+  sony_arw6_require(low_count > 0);
+
   std::vector<SonyArw6Plane> g0 =
       sony_arw6_decode_packet_arrays(stream, stream_size, dir,
                                      header.coded_width, coded_height, 0, 0);
