@@ -1406,8 +1406,10 @@ int LibRaw::open_datastream(LibRaw_abstract_datastream *stream)
         ID.input->seek(ID.profile_offset, SEEK_SET);
         ID.input->read(C.profile, size_t(profile_sz), 1);
 	  }
-	  else
+	  else {
 		  C.profile = NULL;
+		  C.profile_length = 0;
+         }
     }
 
     SET_PROC_FLAG(LIBRAW_PROGRESS_IDENTIFY);

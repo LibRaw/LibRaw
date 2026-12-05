@@ -65,9 +65,15 @@ void LibRaw::apply_profile(const char *input, const char *output)
   RUN_CALLBACK(LIBRAW_PROGRESS_APPLY_PROFILE, 0, 2);
   hTransform = cmsCreateTransform(hInProfile, TYPE_RGBA_16, hOutProfile,
                                   TYPE_RGBA_16, INTENT_PERCEPTUAL, 0);
+  if(!hTransform)
+  {
+        imgdata.process_warnings |= LIBRAW_WARN_BAD_OUTPUT_PROFILE;
+	goto quit2;
+  }
   cmsDoTransform(hTransform, image, image, width * height);
   raw_color = 1; /* Don't use rgb_cam with a profile */
   cmsDeleteTransform(hTransform);
+quit2:
   cmsCloseProfile(hOutProfile);
 quit:
   cmsCloseProfile(hInProfile);
