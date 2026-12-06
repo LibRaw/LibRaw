@@ -1320,6 +1320,7 @@ notraw:
       break;
     }
   }
+  if (flip < 0 || flip > 7) flip = 0;
 
   if (pana_bpp)
     imgdata.color.raw_bps = pana_bpp;
