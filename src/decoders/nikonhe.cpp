@@ -1599,10 +1599,12 @@ int jpeg_xs_parse_file_header(nikonhe_image *img, const void *hdr, int64_t len)
             return NIKONHE_GENERIC_ERROR;
         img->sb_by_priorities[img->sb_priorities[current_sb]] = current_sb;
     }
-    if (index + 2 > len)
-        return NIKONHE_GENERIC_ERROR;
-    while (be16(*(uint16_t *)&data[index]) == XS_MARKER_COM)
+    while (1)
     {
+        if (index + 2 > len)
+            return NIKONHE_GENERIC_ERROR;
+        if (be16(*(uint16_t *)&data[index]) != XS_MARKER_COM)
+            break;
         index += 2;
         if (index + 2 > len)
             return NIKONHE_GENERIC_ERROR;
