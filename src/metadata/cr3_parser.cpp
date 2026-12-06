@@ -248,8 +248,8 @@ int LibRaw::parseCR3_CTMD(short trackNum)
   int err = 0;
   short s_order = order;
   order = 0x4949;
-  uint32_t relpos_inDir = 0;
-  uint32_t relpos_inBox = 0;
+  INT64 relpos_inDir = 0;
+  INT64 relpos_inBox = 0;
   unsigned szItem, Tag, lTag;
   ushort tItem;
 
