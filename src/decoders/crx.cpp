@@ -2030,16 +2030,21 @@ int crxMakeQStep(CrxImage *img, CrxTile *tile, int32_t *qpTable, uint32_t /*tota
   if (img->levels > 2)
     totalHeight += qpHeight8;
 
+  // in bytes
+  INT64 allocsize = (INT64(totalHeight) * INT64(qpWidth) + 4LL) * sizeof(uint32_t) + img->levels * sizeof(CrxQStep);
+
   tile->qStep = (CrxQStep *)
 #ifdef LIBRAW_CR3_MEMPOOL
                       img->memmgr.
 #endif
-                malloc((INT64(totalHeight) * INT64(qpWidth) + 1LL) * sizeof(uint32_t) + img->levels * sizeof(CrxQStep));
+                malloc(allocsize);
 
   if (!tile->qStep)
     return -1;
 
-  INT64 maxidx = size_t(totalHeight)*size_t(qpWidth); 
+  uint8_t *beginptr = (uint8_t*)tile->qStep;
+  uint8_t *endptr = beginptr + allocsize - 2*sizeof(uint32_t); 
+  uint8_t *tblptr;
 
   uint32_t *qStepTbl = (uint32_t *)(tile->qStep + img->levels);
   CrxQStep *qStep = tile->qStep;
@@ -2049,7 +2054,8 @@ int crxMakeQStep(CrxImage *img, CrxTile *tile, int32_t *qpTable, uint32_t /*tota
     qStep->qStepTbl = qStepTbl;
     qStep->width = qpWidth;
     qStep->height = qpHeight8;
-	qStep->maxidx = maxidx;
+	tblptr = (uint8_t*)qStepTbl;
+	qStep->maxidx = (endptr-tblptr)/sizeof(uint32_t);
     for (int qpRow = 0; qpRow < qpHeight8; ++qpRow)
     {
       int row0Idx = qpWidth * _min(4 * qpRow, qpHeight - 1);
@@ -2074,7 +2080,8 @@ int crxMakeQStep(CrxImage *img, CrxTile *tile, int32_t *qpTable, uint32_t /*tota
     qStep->qStepTbl = qStepTbl;
     qStep->width = qpWidth;
     qStep->height = qpHeight4;
-    qStep->maxidx = maxidx;
+    tblptr = (uint8_t *)qStepTbl;
+    qStep->maxidx = (endptr - tblptr) / sizeof(uint32_t);
     for (int qpRow = 0; qpRow < qpHeight4; ++qpRow)
     {
       int row0Idx = qpWidth * _min(2 * qpRow, qpHeight - 1);
@@ -2095,7 +2102,8 @@ int crxMakeQStep(CrxImage *img, CrxTile *tile, int32_t *qpTable, uint32_t /*tota
     qStep->qStepTbl = qStepTbl;
     qStep->width = qpWidth;
     qStep->height = qpHeight;
-    qStep->maxidx = maxidx;
+    tblptr = (uint8_t *)qStepTbl;
+    qStep->maxidx = (endptr - tblptr) / sizeof(uint32_t);
     for (int qpRow = 0; qpRow < qpHeight; ++qpRow)
       for (int qpCol = 0; qpCol < qpWidth; ++qpCol, ++qStepTbl, ++qpTable)
         if (*qpTable / 6 >= 6)
