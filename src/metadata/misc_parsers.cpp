@@ -634,7 +634,14 @@ void LibRaw::parse_raspberrypi()
 			case BRCM_BAYER_RAW10:
 				load_raw = &LibRaw::nokia_load_raw;
 				//4 pixels per 5 bytes
-				raw_stride = (((((header.h_width + header.padding_right) * 5) + 3) >> 2) + 31)&(~31);
+				uint32_t raw_stride32_raw10 =
+					(((((uint32_t(header.h_width) + uint32_t(header.padding_right)) * 5) + 3) >> 2) + 31) & (~31);
+				if (raw_stride32_raw10 > 0xffff)
+				{
+					is_raw = 0;
+					return;
+				}
+				raw_stride = raw_stride32_raw10 & 0xffff;
 				width = header.h_width;
 				raw_height = height = header.h_height;
 				is_raw = 1;
@@ -643,7 +650,14 @@ void LibRaw::parse_raspberrypi()
 			case BRCM_BAYER_RAW12:
 				load_raw = &LibRaw::rpi_load_raw12;
 				//2 pixels per 3 bytes
-				raw_stride = (((((header.h_width + header.padding_right) * 3) + 1) >> 1) + 31)&(~31);
+				uint32_t raw_stride32_raw12 =
+					(((((uint32_t(header.h_width) + uint32_t(header.padding_right)) * 3) + 1) >> 1) + 31) & (~31);
+				if (raw_stride32_raw12 > 0xffff)
+				{
+					is_raw = 0;
+					return;
+				}
+				raw_stride = raw_stride32_raw12 & 0xffff;
 				width = header.h_width;
 				raw_height = height = header.h_height;
 				is_raw = 1;
@@ -652,7 +666,14 @@ void LibRaw::parse_raspberrypi()
 			case BRCM_BAYER_RAW14:
 				load_raw = &LibRaw::rpi_load_raw14;
 				//4 pixels per 7 bytes
-				raw_stride = (((((header.h_width + header.padding_right) * 7) + 3) >> 2) + 31)&(~31);
+				uint32_t raw_stride32_raw14 =
+					(((((uint32_t(header.h_width) + uint32_t(header.padding_right)) * 7) + 3) >> 2) + 31) & (~31);
+				if (raw_stride32_raw14 > 0xffff)
+				{
+					is_raw = 0;
+					return;
+				}
+				raw_stride = raw_stride32_raw14 & 0xffff;
 				width = header.h_width;
 				raw_height = height = header.h_height;
 				is_raw = 1;
