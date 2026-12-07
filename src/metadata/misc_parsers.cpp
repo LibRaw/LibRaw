@@ -487,9 +487,15 @@ void LibRaw::parse_broadcom()
   header.bayer_order = 0;
   fseek(ifp, 0xb0 - 0x20, SEEK_CUR);
   fread(&header, 1, sizeof(header), ifp);
-  raw_stride =
-      ((((((header.uwidth + header.padding_right) * 5) + 3) >> 2) + 0x1f) &
+  uint32_t raw_stride32 =
+      ((((((uint32_t(header.uwidth) + uint32_t(header.padding_right)) * 5) + 3) >> 2) + 0x1f) &
        (~0x1f));
+  if (raw_stride32 > 0xffff)
+  {
+	  is_raw = 0;
+	  return;
+  }
+  raw_stride = raw_stride32 & 0xffff;
   raw_width = width = header.uwidth;
   raw_height = height = header.uheight;
   filters = 0x16161616; /* default Bayer order is 2, BGGR */
