@@ -1608,6 +1608,8 @@ int jpeg_xs_parse_file_header(nikonhe_image *img, const void *hdr, int64_t len)
             return NIKONHE_GENERIC_ERROR;
         uint16_t lext = be16(*(uint16_t *)&data[index]);
         index += lext;
+        if (index + 2 > len)
+          return NIKONHE_GENERIC_ERROR;
     }
     return (int)index;
 }
