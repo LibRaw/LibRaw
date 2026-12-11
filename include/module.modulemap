@@ -1,0 +1,5 @@
+module LibRaw {
+    requires cplusplus
+    header "libraw/libraw.h"
+    export *
+}
