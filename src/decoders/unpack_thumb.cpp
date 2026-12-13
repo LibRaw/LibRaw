@@ -153,8 +153,11 @@ int LibRaw::unpack_thumb(void)
       if (Tformat == LIBRAW_INTERNAL_THUMBNAIL_JPEG || Tformat == LIBRAW_INTERNAL_THUMBNAIL_JPEGXL)
       {
         THUMB_SIZE_CHECKTNZ(T.tlength);
-        if (T.thumb)
-          free(T.thumb);
+		if (T.thumb)
+		{
+			free(T.thumb);
+			T.thumb = 0;
+		}
 #ifdef LIBRAW_CALLOC_RAWSTORE
         T.thumb = (char *)calloc(T.tlength,1);
 #else
@@ -225,8 +228,11 @@ int LibRaw::unpack_thumb(void)
         THUMB_SIZE_CHECKWH(T.twidth, T.theight);
 
         int tlength = T.twidth * T.theight;
-        if (T.thumb)
-          free(T.thumb);
+		if (T.thumb)
+		{
+			free(T.thumb);
+			T.thumb = 0;
+		}
         T.thumb = (char *)calloc(colors, tlength);
         unsigned char *tbuf = (unsigned char *)calloc(colors, tlength);
         // Avoid OOB of tbuf, should use tlength
@@ -265,8 +271,11 @@ int LibRaw::unpack_thumb(void)
         int i;
         THUMB_SIZE_CHECKWH(T.twidth, T.theight);
         int tlength = T.twidth * T.theight;
-        if (T.thumb)
-          free(T.thumb);
+		if (T.thumb)
+		{
+			free(T.thumb);
+			T.thumb = 0;
+		}
         T.tcolors = 3;
         T.thumb = (char *)calloc(T.tcolors, tlength);
         unsigned short *tbuf = (unsigned short *)calloc(2, tlength);
@@ -319,8 +328,12 @@ int LibRaw::unpack_thumb(void)
             }
             T.tlength = unsigned(total_size);
             THUMB_SIZE_CHECKTNZ(T.tlength);
-            if (T.thumb)
-              free(T.thumb);
+			if (T.thumb)
+			{
+				free(T.thumb);
+				T.thumb = 0;
+			}
+
 #ifdef LIBRAW_CALLOC_RAWSTORE
             T.thumb = (char *)calloc(T.tlength,1);
 #else
@@ -357,7 +370,10 @@ int LibRaw::unpack_thumb(void)
 		THUMB_SIZE_CHECKTNZ(T.tlength);
 
 		if (T.thumb)
-          free(T.thumb);
+		{
+			free(T.thumb);
+			T.thumb = 0;
+		}
 
 #ifdef LIBRAW_CALLOC_RAWSTORE
         T.thumb = (char *)calloc(T.tlength,1);
@@ -394,8 +410,11 @@ int LibRaw::unpack_thumb(void)
             (ntohs(0x1234) == 0x1234))
           libraw_swab(t_thumb, i_length);
 
-        if (T.thumb)
-          free(T.thumb);
+		if (T.thumb)
+		{
+			free(T.thumb);
+			T.thumb = 0;
+		}
         if ((imgdata.rawparams.options & LIBRAW_RAWOPTIONS_USE_PPM16_THUMBS))
         {
           T.thumb = (char *)t_thumb;
