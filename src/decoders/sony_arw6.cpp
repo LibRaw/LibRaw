@@ -1457,6 +1457,8 @@ static SonyArw6DecodedTile sony_arw6_decode_stream_tile(const uchar *stream,
         sony_arw6_decode_packet_arrays(stream, stream_size, dir,
                                        header.coded_width, coded_height, group,
                                        0);
+    sony_arw6_require(planes.size() == 3);
+
     if (guarded_height)
     {
       if (group == 1)
@@ -1476,6 +1478,7 @@ static SonyArw6DecodedTile sony_arw6_decode_stream_tile(const uchar *stream,
     planes = sony_arw6_decode_packet_arrays(stream, stream_size, dir,
                                             header.coded_width, coded_height,
                                             group, 1);
+    sony_arw6_require(planes.size() == 3);
     if (guarded_height)
     {
       if (group == 1)
@@ -1496,6 +1499,7 @@ static SonyArw6DecodedTile sony_arw6_decode_stream_tile(const uchar *stream,
     planes = sony_arw6_decode_packet_arrays(stream, stream_size, dir,
                                             header.coded_width, coded_height,
                                             group, 2);
+    sony_arw6_require(planes.size() == 3);
     if (guarded_height)
     {
       if (group == 1)
