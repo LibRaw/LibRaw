@@ -1142,14 +1142,14 @@ int LibRaw::parse_tiff_ifd(INT64 base)
       tiff_ifd[ifd].dng_levels.dng_cblack[5] = cblack[5] = get2();
 	  tiff_ifd[ifd].dng_levels.dng_fcblack[5] = float(cblack[5]);
 
-	  if (cblack[4] * cblack[5] >
-		  (LIBRAW_CBLACK_SIZE -
-			  7)) // Use last cblack item as DNG black level count
+	  if (cblack[4] * cblack[5] * (tiff_ifd[ifd].samples ? tiff_ifd[ifd].samples : 1) >
+		  (LIBRAW_CBLACK_SIZE - 7)) // too much data: Limit pattern to 6x6
 	  {
-		  tiff_ifd[ifd].dng_levels.dng_fcblack[4] =
-			  tiff_ifd[ifd].dng_levels.dng_fcblack[5] = 1.f;
-		  tiff_ifd[ifd].dng_levels.dng_cblack[4] = tiff_ifd[ifd].dng_levels.dng_cblack[5] =
-			  cblack[4] = cblack[5] = 1;
+		  if (cblack[4] > 6) cblack[4] = 6;
+		  if (cblack[5] > 6) cblack[5] = 6;
+
+		  tiff_ifd[ifd].dng_levels.dng_fcblack[4] = tiff_ifd[ifd].dng_levels.dng_cblack[4] = cblack[4];
+          tiff_ifd[ifd].dng_levels.dng_fcblack[5] = tiff_ifd[ifd].dng_levels.dng_cblack[5] = cblack[5];
 	  }
       break;
 
@@ -1314,7 +1314,7 @@ int LibRaw::parse_tiff_ifd(INT64 base)
         tiff_ifd[ifd].dng_levels.dng_black = black = 0;
       }
       else if (tiff_ifd[ifd].samples > 1 // Linear DNG w repeat dim
-               && (tiff_ifd[ifd].samples * cblack[4] * cblack[5] == len))
+               && (tiff_ifd[ifd].samples * cblack[4] * cblack[5] == len) && len < LIBRAW_CBLACK_SIZE-7)
       {
         tiff_ifd[ifd].dng_levels.parsedfields |= LIBRAW_DNGFM_BLACK;
         tiff_ifd[ifd].dng_levels.dng_cblack[LIBRAW_CBLACK_SIZE - 1] =
@@ -1333,9 +1333,10 @@ int LibRaw::parse_tiff_ifd(INT64 base)
         black = tiff_ifd[ifd].dng_levels.dng_black =
             unsigned(tiff_ifd[ifd].dng_levels.dng_fblack);
       }
-      else if (cblack[4] * cblack[5] <= len)
+      else if (cblack[4] * cblack[5] * tiff_ifd[ifd].samples <= len && ((cblack[4] * cblack[5]* tiff_ifd[ifd].samples) < LIBRAW_CBLACK_SIZE - 7))
       {
-        FORC(int(cblack[4] * cblack[5]))
+		// for correct DNG w/ too large pattern: cblack[4,5] are already limited at Pattern Dim parsing
+        FORC(int(cblack[4] * cblack[5] * tiff_ifd[ifd].samples))
         {
           tiff_ifd[ifd].dng_levels.dng_fcblack[6 + c] = getrealf(type);
           cblack[6 + c] = unsigned(tiff_ifd[ifd].dng_levels.dng_fcblack[6 + c]);
@@ -1347,7 +1348,7 @@ int LibRaw::parse_tiff_ifd(INT64 base)
         if (tag == 0xc61a)
         {
           tiff_ifd[ifd].dng_levels.parsedfields |= LIBRAW_DNGFM_BLACK;
-          FORC(int(cblack[4] * cblack[5]))
+          FORC(int(cblack[4] * cblack[5] * tiff_ifd[ifd].samples))
           tiff_ifd[ifd].dng_levels.dng_cblack[6 + c] = cblack[6 + c];
           tiff_ifd[ifd].dng_levels.dng_fblack = 0;
           tiff_ifd[ifd].dng_levels.dng_black = 0;
@@ -1356,8 +1357,27 @@ int LibRaw::parse_tiff_ifd(INT64 base)
 			  tiff_ifd[ifd].dng_levels.dng_fcblack[c] = 0.f;
 			  tiff_ifd[ifd].dng_levels.dng_cblack[c] = 0;
 		  }
+          tiff_ifd[ifd].dng_levels.dng_cblack[LIBRAW_CBLACK_SIZE - 1] = cblack[LIBRAW_CBLACK_SIZE - 1] = int(cblack[4] * cblack[5]* tiff_ifd[ifd].samples);
         }
       }
+	  else if (len > 0 && len < 102400) // If a real example with a larger table is found, then the loop limit can be revised.
+	  {
+		  // average anything into a single  value
+		  INT64 sum = 0, count = 0;
+		  FORC(len)
+		  {
+			  sum += getrealf(type);
+			  count++;
+		  }
+		  int bval = sum / count;
+		  FORC(6)
+		  {
+            cblack[c] = cblack[c] = tiff_ifd[ifd].dng_levels.dng_cblack[c] = tiff_ifd[ifd].dng_levels.dng_cblack[c] = 0;
+            tiff_ifd[ifd].dng_levels.dng_fcblack[c] = tiff_ifd[ifd].dng_levels.dng_fcblack[c] = 0.f;
+		  }
+		  tiff_ifd[ifd].dng_levels.dng_black = black = bval;
+		  tiff_ifd[ifd].dng_levels.dng_fblack = bval;
+	  }
       break;
     case 0xc61b: /* 50715, BlackLevelDeltaH */
     case 0xc61c: /* 50716, BlackLevelDeltaV */
