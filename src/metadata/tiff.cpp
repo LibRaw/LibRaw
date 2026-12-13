@@ -1644,6 +1644,7 @@ int LibRaw::parse_tiff_ifd(INT64 base)
                   unsigned _entries, _tag, _type, _len;
 				  INT64 _save;
 				  _entries = get2();
+				  if (_entries > 1024) _entries = 1;
                   while (_entries--)
                   {
                     tiff_get(_base, &_tag, &_type, &_len, &_save);
