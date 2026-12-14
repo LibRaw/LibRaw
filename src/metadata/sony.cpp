@@ -938,6 +938,8 @@ printf ("==>> Tag9050, len: 0x%04x, type: %s, model: =%s=, CamID: %llu, ARW vers
 
 void LibRaw::process_Sony_0x9400(uchar *buf, ushort len, unsigned long long /*id*/)
 {
+  if (len < 1)
+    return;
 
   uchar s[4];
   int c;
@@ -1304,7 +1306,7 @@ void LibRaw::parseSonyMakernotes(
     free(table_buf);
   }
   else if ((tag == 0x0004) && // Minolta CameraSettings7D, big endian
-           (len >= 227))
+           (len >= 228))
   {
     table_buf = (uchar *)calloc(len,1);
     fread(table_buf, len, 1, ifp);
@@ -1778,7 +1780,7 @@ void LibRaw::parseSonyMakernotes(
   {
     table_buf = (uchar *)calloc(len,1);
     fread(table_buf, len, 1, ifp);
-    if (len >= 0x19)
+    if (len >= 0x1a)
     {
       for (int i = 0; i < 20; i++)
         imSony.SonyDateTime[i] = table_buf[6 + i];
@@ -2139,7 +2141,7 @@ void LibRaw::parseSonyMakernotes(
           ilm.CameraMount = LIBRAW_MOUNT_Minolta_A;
     */
   }
-  else if (tag == 0xb02a && len < 256000) // Sony LensSpec
+  else if (tag == 0xb02a && len >= 8 && len < 256000) // Sony LensSpec
   {
     table_buf = (uchar *)calloc(len,1);
     fread(table_buf, len, 1, ifp);
