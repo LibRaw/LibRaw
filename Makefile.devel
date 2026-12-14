@@ -49,7 +49,8 @@ HEADERS=libraw/libraw.h libraw/libraw_alloc.h libraw/libraw_const.h \
   libraw/libraw_types.h libraw/libraw_version.h \
   internal/dcraw_defs.h internal/dcraw_fileio_defs.h internal/defines.h \
   internal/dmp_include.h internal/libraw_cameraids.h internal/libraw_cxx_defs.h \
-  internal/libraw_internal_funcs.h internal/var_defines.h internal/x3f_tools.h
+  internal/libraw_internal_funcs.h internal/var_defines.h internal/x3f_tools.h \
+  internal/ahd_neon.h
 
 LIB_OBJECTS= object/libraw_datastream.o object/libraw_c_api.o \
   object/cameralist.o object/fuji_compressed.o \
@@ -80,7 +81,7 @@ LIB_OBJECTS= object/libraw_datastream.o object/libraw_c_api.o \
   object/misc_parsers.o object/wblists.o \
   object/postprocessing_aux.o object/postprocessing_utils_dcrdefs.o \
   object/aspect_ratio.o \
-  object/misc_demosaic.o object/xtrans_demosaic.o object/ahd_demosaic.o \
+  object/misc_demosaic.o object/xtrans_demosaic.o object/ahd_demosaic.o object/ahd_demosaic_neon.o \
   object/dht_demosaic.o  object/aahd_demosaic.o  object/dcb_demosaic.o \
   object/file_write.o \
   object/ext_preprocess.o   object/apply_profile.o
@@ -121,7 +122,7 @@ LIB_MT_OBJECTS= object/libraw_datastream.mt.o object/libraw_c_api.mt.o \
   object/postprocessing_aux.mt.o object/postprocessing_utils_dcrdefs.mt.o \
   object/aspect_ratio.mt.o \
   object/misc_demosaic.mt.o object/xtrans_demosaic.mt.o \
-  object/ahd_demosaic.mt.o object/dht_demosaic.mt.o \
+  object/ahd_demosaic.mt.o object/ahd_demosaic_neon.mt.o object/dht_demosaic.mt.o \
   object/aahd_demosaic.mt.o object/dcb_demosaic.mt.o \
   object/file_write.mt.o \
   object/ext_preprocess.mt.o   object/apply_profile.mt.o
@@ -177,6 +178,12 @@ bin/half_mt: lib/libraw_r.a samples/half_mt.c $(HEADERS)
 
 bin/dcraw_emu: lib/libraw.a samples/dcraw_emu.cpp $(HEADERS)
 	$(CXX) ${CFLAGS} -o bin/dcraw_emu samples/dcraw_emu.cpp -L./lib -lraw_r  -lm ${LDADD}
+
+bin/ahd_neon_test: lib/libraw_r.a test/ahd_neon_test.cpp $(HEADERS)
+	$(CXX) -pthread ${CFLAGS} -o bin/ahd_neon_test test/ahd_neon_test.cpp -L./lib -lraw_r -lm ${LDADD}
+
+check: bin/ahd_neon_test
+	./bin/ahd_neon_test || [ $$? -eq 77 ]
 
 lib/libraw.a: ${LIB_OBJECTS}
 	rm -f lib/libraw.a
@@ -290,6 +297,10 @@ object/ahd_demosaic.o: src/demosaic/ahd_demosaic.cpp $(HEADERS)
 	${CXX} -c -DLIBRAW_NOTHREADS  ${CFLAGS} -o object/ahd_demosaic.o src/demosaic/ahd_demosaic.cpp
 object/ahd_demosaic.mt.o: src/demosaic/ahd_demosaic.cpp $(HEADERS)
 	${CXX} -c ${CFLAGS} -o object/ahd_demosaic.mt.o src/demosaic/ahd_demosaic.cpp
+object/ahd_demosaic_neon.o: src/demosaic/ahd_demosaic_neon.cpp $(HEADERS)
+	${CXX} -c -DLIBRAW_NOTHREADS  ${CFLAGS} -o object/ahd_demosaic_neon.o src/demosaic/ahd_demosaic_neon.cpp
+object/ahd_demosaic_neon.mt.o: src/demosaic/ahd_demosaic_neon.cpp $(HEADERS)
+	${CXX} -c ${CFLAGS} -o object/ahd_demosaic_neon.mt.o src/demosaic/ahd_demosaic_neon.cpp
 object/dcb_demosaic.o: src/demosaic/dcb_demosaic.cpp $(HEADERS)
 	${CXX} -c -DLIBRAW_NOTHREADS  ${CFLAGS} -o object/dcb_demosaic.o src/demosaic/dcb_demosaic.cpp
 object/dcb_demosaic.mt.o: src/demosaic/dcb_demosaic.cpp $(HEADERS)

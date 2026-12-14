@@ -17,6 +17,31 @@
  */
 
 #include "../../internal/dcraw_defs.h"
+#include "../../internal/ahd_neon.h"
+
+/* The NEON paths need the thread-local cbrt table, so LIBRAW_NOTHREADS builds use the scalar code. */
+#if LIBRAW_AHD_NEON_AVAILABLE && !defined(LIBRAW_NOTHREADS)
+#define LIBRAW_AHD_NEON 1
+static inline bool ahd_neon_bayer_ok(int ncols, unsigned filt)
+{
+  if (ncols != 3 || filt <= 1000 || !libraw_ahd_neon_enabled())
+    return false;
+  for (int r = 0; r < 8; r++)
+  {
+    const int f0 = (filt >> (((r << 1 & 14) | 0) << 1)) & 3;
+    const int f1 = (filt >> (((r << 1 & 14) | 1) << 1)) & 3;
+    const int gp = f0 == 1 ? 0 : (f1 == 1 ? 1 : -1);
+    const int other = gp == 0 ? f1 : f0;
+    const int nr = r + 1;
+    const int cg = gp >= 0 ? (int)((filt >> (((nr << 1 & 14) | gp) << 1)) & 3) : -1;
+    if (!(gp >= 0 && (other == 0 || other == 2) && (cg == 0 || cg == 2)))
+      return false;
+  }
+  return true;
+}
+#else
+#define LIBRAW_AHD_NEON 0
+#endif
 
 /*
    Adaptive Homogeneity-Directed interpolation is based on
@@ -53,16 +78,33 @@ void LibRaw::cielab(ushort rgb[3], short lab[3])
     return;
   }
   xyz[0] = xyz[1] = xyz[2] = 0.5;
+#if LIBRAW_AHD_NEON
+  /* The NEON path uses fused multiply-adds here. Spell them out so this code gives the
+     same result whether or not the compiler would contract these expressions itself
+     (GCC below -O2, -ffp-contract=off). Clang, and GCC at -O2 and above, already emit
+     exactly these FMAs, so default builds give the same output as before. */
+  FORCC
+  {
+    xyz[0] = __builtin_fmaf(xyz_cam[0][c], (float)rgb[c], xyz[0]);
+    xyz[1] = __builtin_fmaf(xyz_cam[1][c], (float)rgb[c], xyz[1]);
+    xyz[2] = __builtin_fmaf(xyz_cam[2][c], (float)rgb[c], xyz[2]);
+  }
+#else
   FORCC
   {
     xyz[0] += xyz_cam[0][c] * rgb[c];
     xyz[1] += xyz_cam[1][c] * rgb[c];
     xyz[2] += xyz_cam[2][c] * rgb[c];
   }
+#endif
   xyz[0] = cbrt[CLIP((int)xyz[0])];
   xyz[1] = cbrt[CLIP((int)xyz[1])];
   xyz[2] = cbrt[CLIP((int)xyz[2])];
+#if LIBRAW_AHD_NEON
+  lab[0] = short(64 * __builtin_fmaf(116.f, xyz[1], -16.f));
+#else
   lab[0] = short(64 * (116 * xyz[1] - 16));
+#endif
   lab[1] = short(64 * 500 * (xyz[0] - xyz[1]));
   lab[2] = short(64 * 200 * (xyz[1] - xyz[2]));
 #ifndef LIBRAW_NOTHREADS
@@ -79,11 +121,28 @@ void LibRaw::ahd_interpolate_green_h_and_v(
   ushort(*pix)[4];
   const int rowlimit = MIN(top + LIBRAW_AHD_TILE, height - 2);
   const int collimit = MIN(left + LIBRAW_AHD_TILE, width - 2);
+#if LIBRAW_AHD_NEON
+  const bool use_neon = ahd_neon_bayer_ok(colors, filters);
+#endif
 
   for (row = top; row < rowlimit; row++)
   {
     col = left + (FC(row, left) & 1);
-    for (c = FC(row, col); col < collimit; col += 2)
+    c = FC(row, col);
+#if LIBRAW_AHD_NEON
+    if (use_neon)
+    {
+      /* n blocks of 16 columns (8 targets) that stay inside the tile and below collimit;
+         the furthest read, pix[16 * n][c], is at most collimit + 1 <= width - 1. The scalar
+         loop below finishes the row, or does all of it if the NEON code declines. */
+      const int rem = MIN(collimit - col + 1, LIBRAW_AHD_TILE - (col - left));
+      const int n = rem > 0 ? rem / 16 : 0;
+      if (n > 0 && libraw_ahd_neon_green_row(image + row * width + col, width, c, &out_rgb[0][row - top][col - left],
+                                             &out_rgb[1][row - top][col - left], n))
+        col += 16 * n;
+    }
+#endif
+    for (; col < collimit; col += 2)
     {
       pix = image + row * width + col;
       val =
@@ -165,6 +224,36 @@ void LibRaw::ahd_interpolate_r_and_b_and_convert_to_cielab(
     short (*out_lab)[LIBRAW_AHD_TILE][LIBRAW_AHD_TILE][3])
 {
   int direction;
+#if LIBRAW_AHD_NEON
+  if (ahd_neon_bayer_ok(colors, filters))
+  {
+    const int rowlimit = MIN(top + LIBRAW_AHD_TILE - 1, height - 3);
+    const int collimit = MIN(left + LIBRAW_AHD_TILE - 1, width - 3);
+    const int col = left + 1;
+    const int count = collimit - col;
+    if (count >= 16 && rowlimit > top + 1)
+    {
+      bool ok = true;
+      for (int row = top + 1; ok && row < rowlimit; row++)
+      {
+        /* gp: 0 if the row's green pixels are at col, col + 2, ..., 1 if at col + 1, ...
+           other: colour of the row's non-green pixels. cg: colour above/below its green pixels. */
+        const int f0 = FC(row, col), f1 = FC(row, col + 1);
+        const int gp = f0 == 1 ? 0 : 1;
+        const int other = gp == 0 ? f1 : f0;
+        const int cg = FC(row + 1, col + gp);
+        ok = libraw_ahd_neon_rb_row(image + row * width + col, width, &inout_rgb[0][row - top][1],
+                                    &out_lab[0][row - top][1], &inout_rgb[1][row - top][1], &out_lab[1][row - top][1],
+                                    count, gp, other, cg, tls->ahd_data.cbrt, tls->ahd_data.xyz_cam);
+      }
+      if (ok)
+        return;
+      /* Not reached while ahd_neon_bayer_ok() matches the kernels. The scalar code below
+         recomputes the whole tile: it reads only the green values at non-green pixels,
+         which the NEON code leaves as they were. */
+    }
+  }
+#endif
   for (direction = 0; direction < 2; direction++)
   {
     ahd_interpolate_r_and_b_in_rgb_and_convert_to_cielab(
@@ -190,7 +279,14 @@ void LibRaw::ahd_interpolate_build_homogeneity_map(
   int homogeneity;
   char(*homogeneity_map_p)[2];
 
-  memset(out_homogeneity_map, 0, 2 * LIBRAW_AHD_TILE * LIBRAW_AHD_TILE);
+#if LIBRAW_AHD_NEON
+  /* The NEON path skips this clear: ahd_interpolate_combine_homogeneous_pixels() reads
+     only entries this function writes (rows top + 2 .. rowlimit - 1, columns left + 2 ..
+     collimit - 1), so the values the clear sets are never read. */
+  const bool use_neon = ahd_neon_bayer_ok(colors, filters);
+  if (!use_neon)
+#endif
+    memset(out_homogeneity_map, 0, 2 * LIBRAW_AHD_TILE * LIBRAW_AHD_TILE);
 
   for (row = top + 2; row < rowlimit; row++)
   {
@@ -201,7 +297,17 @@ void LibRaw::ahd_interpolate_build_homogeneity_map(
       lixs[direction] = &lab[direction][tr][1];
     }
 
-    for (col = left + 2; col < collimit; col++)
+    col = left + 2;
+#if LIBRAW_AHD_NEON
+    if (use_neon && collimit - col >= 8)
+    {
+      /* Whole row: the NEON code handles its own tail, so the scalar loop is skipped. */
+      libraw_ahd_neon_homogeneity_row(&lab[0][tr][col - left], &lab[1][tr][col - left],
+                                      &out_homogeneity_map[tr][col - left], collimit - col);
+      continue;
+    }
+#endif
+    for (; col < collimit; col++)
     {
       homogeneity_map_p++;
 
@@ -249,6 +355,9 @@ void LibRaw::ahd_interpolate_combine_homogeneous_pixels(
 
   ushort(*pix)[4];
   ushort(*rix[2])[3];
+#if LIBRAW_AHD_NEON
+  const bool use_neon = ahd_neon_bayer_ok(colors, filters);
+#endif
 
   for (row = top + 3; row < rowlimit; row++)
   {
@@ -259,7 +368,16 @@ void LibRaw::ahd_interpolate_combine_homogeneous_pixels(
       rix[direction] = &rgb[direction][tr][2];
     }
 
-    for (col = left + 3; col < collimit; col++)
+    col = left + 3;
+#if LIBRAW_AHD_NEON
+    if (use_neon && collimit - col >= 8)
+    {
+      /* Whole row: the NEON code handles its own tail, so the scalar loop is skipped. */
+      libraw_ahd_neon_combine_row(pix + 1, rix[0] + 1, rix[1] + 1, homogeneity_map, tr, col - left, collimit - col);
+      continue;
+    }
+#endif
+    for (; col < collimit; col++)
     {
       tc = col - left;
       pix++;

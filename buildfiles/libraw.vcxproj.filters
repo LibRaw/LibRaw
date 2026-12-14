@@ -28,6 +28,9 @@
     <ClCompile Include="..\src\demosaic\ahd_demosaic.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\demosaic\ahd_demosaic_neon.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\write\apply_profile.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -247,6 +250,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\internal\dcraw_defs.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\internal\ahd_neon.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\internal\dcraw_fileio_defs.h">

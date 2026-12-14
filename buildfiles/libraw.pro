@@ -15,7 +15,7 @@ HEADERS=../libraw/libraw.h \
 	../internal/libraw_internal_funcs.h \
 	../internal/dcraw_defs.h ../internal/dcraw_fileio_defs.h \
 	../internal/dmp_include.h ../internal/libraw_cxx_defs.h \
-	../internal/x3f_tools.h 
+	../internal/x3f_tools.h ../internal/ahd_neon.h 
 
 CONFIG +=precompiled_headers
 
@@ -38,6 +38,7 @@ SOURCES+= ../src/libraw_datastream.cpp ../src/decoders/canon_600.cpp \
 	../src/decoders/load_mfbacks.cpp ../src/decoders/smal.cpp \
 	../src/decoders/unpack_thumb.cpp ../src/decoders/unpack.cpp \
 	../src/demosaic/aahd_demosaic.cpp ../src/demosaic/ahd_demosaic.cpp \
+	../src/demosaic/ahd_demosaic_neon.cpp \
 	../src/demosaic/dcb_demosaic.cpp ../src/demosaic/dht_demosaic.cpp \
 	../src/demosaic/misc_demosaic.cpp ../src/demosaic/xtrans_demosaic.cpp \
 	../src/integration/dngsdk_glue.cpp ../src/integration/rawspeed_glue.cpp \

@@ -139,6 +139,7 @@
     <ClCompile Include="..\src\demosaic\aahd_demosaic.cpp" />
     <ClCompile Include="..\src\metadata\adobepano.cpp" />
     <ClCompile Include="..\src\demosaic\ahd_demosaic.cpp" />
+    <ClCompile Include="..\src\demosaic\ahd_demosaic_neon.cpp" />
     <ClCompile Include="..\src\write\apply_profile.cpp" />
     <ClCompile Include="..\src\postprocessing\aspect_ratio.cpp" />
     <ClCompile Include="..\src\tables\cameralist.cpp" />
@@ -219,6 +220,7 @@
     <ClCompile Include="..\src\demosaic\xtrans_demosaic.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\internal\ahd_neon.h" />
     <ClInclude Include="..\internal\dcraw_defs.h" />
     <ClInclude Include="..\internal\dcraw_fileio_defs.h" />
     <ClInclude Include="..\internal\defines.h" />

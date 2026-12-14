@@ -40,6 +40,7 @@ lib_libraw_a_SOURCES = src/libraw_c_api.cpp \
 	src/decoders/load_mfbacks.cpp src/decoders/smal.cpp \
 	src/decoders/unpack_thumb.cpp src/decoders/unpack.cpp \
 	src/demosaic/aahd_demosaic.cpp src/demosaic/ahd_demosaic.cpp \
+	src/demosaic/ahd_demosaic_neon.cpp \
 	src/demosaic/dcb_demosaic.cpp src/demosaic/dht_demosaic.cpp \
 	src/demosaic/misc_demosaic.cpp src/demosaic/xtrans_demosaic.cpp \
 	src/integration/dngsdk_glue.cpp src/integration/rawspeed_glue.cpp\
@@ -140,3 +141,11 @@ bin_half_mt_LDADD = lib/libraw_r.la
 bin_dcraw_emu_SOURCES = samples/dcraw_emu.cpp
 bin_dcraw_emu_CPPFLAGS = $(lib_libraw_a_CPPFLAGS)
 bin_dcraw_emu_LDADD = lib/libraw.la
+
+# Unit tests
+check_PROGRAMS = bin/ahd_neon_test
+TESTS = bin/ahd_neon_test
+
+bin_ahd_neon_test_SOURCES = test/ahd_neon_test.cpp
+bin_ahd_neon_test_CXXFLAGS = $(lib_libraw_r_a_CXXFLAGS)
+bin_ahd_neon_test_LDADD = lib/libraw_r.la

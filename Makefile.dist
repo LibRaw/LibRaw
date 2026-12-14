@@ -70,7 +70,7 @@ LIB_OBJECTS= object/libraw_datastream.o object/libraw_c_api.o \
   object/misc_parsers.o object/wblists.o \
   object/postprocessing_aux.o object/postprocessing_utils_dcrdefs.o \
   object/aspect_ratio.o \
-  object/misc_demosaic.o object/xtrans_demosaic.o object/ahd_demosaic.o \
+  object/misc_demosaic.o object/xtrans_demosaic.o object/ahd_demosaic.o object/ahd_demosaic_neon.o \
   object/dht_demosaic.o  object/aahd_demosaic.o  object/dcb_demosaic.o \
   object/file_write.o \
   object/ext_preprocess.o   object/apply_profile.o
@@ -110,7 +110,7 @@ LIB_MT_OBJECTS= object/libraw_datastream.mt.o object/libraw_c_api.mt.o \
   object/postprocessing_aux.mt.o object/postprocessing_utils_dcrdefs.mt.o \
   object/aspect_ratio.mt.o \
   object/misc_demosaic.mt.o object/xtrans_demosaic.mt.o \
-  object/ahd_demosaic.mt.o object/dht_demosaic.mt.o \
+  object/ahd_demosaic.mt.o object/ahd_demosaic_neon.mt.o object/dht_demosaic.mt.o \
   object/aahd_demosaic.mt.o object/dcb_demosaic.mt.o \
   object/file_write.mt.o \
   object/ext_preprocess.mt.o   object/apply_profile.mt.o
@@ -174,6 +174,12 @@ bin/half_mt: lib/libraw_r.a object/half_mt.o
 
 bin/dcraw_emu: lib/libraw.a samples/dcraw_emu.cpp
 	${CXX} -DLIBRAW_NOTHREADS  ${CFLAGS} -o bin/dcraw_emu samples/dcraw_emu.cpp -L./lib -lraw  -lm  ${LDADD}
+
+bin/ahd_neon_test: lib/libraw_r.a test/ahd_neon_test.cpp
+	${CXX} -pthread ${CFLAGS} -o bin/ahd_neon_test test/ahd_neon_test.cpp -L./lib -lraw_r -lm ${LDADD}
+
+check: bin/ahd_neon_test
+	./bin/ahd_neon_test || [ $$? -eq 77 ]
 
 #objects
 
@@ -295,6 +301,10 @@ object/ahd_demosaic.o: src/demosaic/ahd_demosaic.cpp
 	${CXX} -c -DLIBRAW_NOTHREADS  ${CFLAGS} -o object/ahd_demosaic.o src/demosaic/ahd_demosaic.cpp
 object/ahd_demosaic.mt.o: src/demosaic/ahd_demosaic.cpp
 	${CXX} -c ${CFLAGS} -o object/ahd_demosaic.mt.o src/demosaic/ahd_demosaic.cpp
+object/ahd_demosaic_neon.o: src/demosaic/ahd_demosaic_neon.cpp
+	${CXX} -c -DLIBRAW_NOTHREADS  ${CFLAGS} -o object/ahd_demosaic_neon.o src/demosaic/ahd_demosaic_neon.cpp
+object/ahd_demosaic_neon.mt.o: src/demosaic/ahd_demosaic_neon.cpp
+	${CXX} -c ${CFLAGS} -o object/ahd_demosaic_neon.mt.o src/demosaic/ahd_demosaic_neon.cpp
 object/dcb_demosaic.o: src/demosaic/dcb_demosaic.cpp
 	${CXX} -c -DLIBRAW_NOTHREADS  ${CFLAGS} -o object/dcb_demosaic.o src/demosaic/dcb_demosaic.cpp
 object/dcb_demosaic.mt.o: src/demosaic/dcb_demosaic.cpp
