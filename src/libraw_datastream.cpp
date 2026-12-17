@@ -556,6 +556,8 @@ int LibRaw_bigfile_datastream::seek(INT64 o, int whence)
 #if defined(_WIN32)
 #ifdef WIN32SECURECALLS
   return _fseeki64(f, o, whence);
+#elif defined(__MINGW32__)
+  return fseeko64(f, o, whence);
 #else
   return fseek(f, (long)o, whence);
 #endif
@@ -572,6 +574,8 @@ INT64 LibRaw_bigfile_datastream::tell()
 #if defined(_WIN32)
 #ifdef WIN32SECURECALLS
   return _ftelli64(f);
+#elif defined(__MINGW32__)
+  return ftello64(f);
 #else
   return ftell(f);
 #endif
