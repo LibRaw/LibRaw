@@ -453,7 +453,7 @@ int LibRaw::raw2image_ex(int do_subtract_black)
           {
             for (col = 0; col < S.width; col++)
             {
-              int r, c;
+              unsigned r, c;
               if (libraw_internal_data.unpacker_data.fuji_layout)
               {
                 r = IO.fuji_width - 1 - col + (row >> 1);
@@ -464,22 +464,25 @@ int LibRaw::raw2image_ex(int do_subtract_black)
                 r = IO.fuji_width - 1 + row - (col >> 1);
                 c = row + ((col + 1) >> 1);
               }
+			  if ((r >> IO.shrink) < alloc_height && (c >> IO.shrink) < alloc_width)
+			  {
 
-              unsigned short val =
-                  imgdata.rawdata
-                      .raw_image[(row + S.top_margin) * S.raw_pitch / 2 +
-                                 (col + S.left_margin)];
-              int cc = FCF(row, col);
-              if (val > cblack[cc])
-              {
-                val -= cblack[cc];
-                if (dmax < val)
-                  dmax = val;
-              }
-              else
-                val = 0;
-              imgdata.image[((r) >> IO.shrink) * alloc_width +
-                            ((c) >> IO.shrink)][cc] = val;
+				  unsigned short val =
+					  imgdata.rawdata
+					  .raw_image[(row + S.top_margin) * S.raw_pitch / 2 +
+					  (col + S.left_margin)];
+				  int cc = FCF(row, col);
+				  if (val > cblack[cc])
+				  {
+					  val -= cblack[cc];
+					  if (dmax < val)
+						  dmax = val;
+				  }
+				  else
+					  val = 0;
+				  imgdata.image[((r) >> IO.shrink) * alloc_width +
+					  ((c) >> IO.shrink)][cc] = val;
+			  }
             }
           }
           S.height = IO_fheight;
