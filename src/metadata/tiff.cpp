@@ -1142,8 +1142,9 @@ int LibRaw::parse_tiff_ifd(INT64 base)
       tiff_ifd[ifd].dng_levels.dng_cblack[5] = cblack[5] = get2();
 	  tiff_ifd[ifd].dng_levels.dng_fcblack[5] = float(cblack[5]);
 
-	  if (cblack[4] * cblack[5] * (tiff_ifd[ifd].samples ? tiff_ifd[ifd].samples : 1) >
-		  (LIBRAW_CBLACK_SIZE - 7)) // too much data: Limit pattern to 6x6
+	  if ((cblack[4] > (LIBRAW_CBLACK_SIZE - 7)) || (cblack[5] > (LIBRAW_CBLACK_SIZE - 7)) ||  
+		  (cblack[4] * cblack[5] * (tiff_ifd[ifd].samples ? tiff_ifd[ifd].samples : 1) >
+		  (LIBRAW_CBLACK_SIZE - 7))) // too much data: Limit pattern to 6x6
 	  {
 		  if (cblack[4] > 6) cblack[4] = 6;
 		  if (cblack[5] > 6) cblack[5] = 6;
