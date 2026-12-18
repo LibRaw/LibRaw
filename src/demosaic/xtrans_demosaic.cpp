@@ -178,11 +178,27 @@ void LibRaw::xtrans_interpolate(int passes)
   // For border interpolate: keep original pixels
   memmove(destimage,image,allocate_sz);
 
+  // Threads take one tile at a time, not one row of tiles: with rows of
+  // tiles a frame of a few thousand rows is only eight or nine work items,
+  // and a thread that falls behind leaves a whole row of tiles to run alone
+  // at the end. Each tile reads only image (not written here) and its
+  // thread's buffer, which it fills before reading, and writes only its own
+  // part of destimage, so the result does not depend on the order in which
+  // tiles are taken. In a build without OpenMP the order is the old one.
+  int tile_step = LIBRAW_AHD_TILE - 16;
+  int tile_rows = 0, tile_cols = 0;
+  for (int top = 3; top < height - 19; top += tile_step)
+    tile_rows++;
+  for (int left = 3; left < width - 19; left += tile_step)
+    tile_cols++;
+  int tile_count = tile_rows * tile_cols;
+
 #if defined(LIBRAW_USE_OPENMP)
-# pragma omp parallel for schedule(dynamic) default(none) firstprivate(buffers, allhex, passes, sgrow, sgcol, ndir) shared(dir, destimage) 
+# pragma omp parallel for schedule(dynamic) default(none) firstprivate(buffers, allhex, passes, sgrow, sgcol, ndir, tile_step, tile_cols, tile_count) shared(dir, destimage)
 #endif
-    for (int top = 3; top < height - 19; top += LIBRAW_AHD_TILE - 16)
+    for (int tile = 0; tile < tile_count; tile++)
     {
+        int top = 3 + (tile / tile_cols) * tile_step;
 #if defined(LIBRAW_USE_OPENMP)
         char* buffer = buffers[omp_get_thread_num()];
 #else
@@ -202,8 +218,8 @@ void LibRaw::xtrans_interpolate(int passes)
         homo = (char(*)[LIBRAW_AHD_TILE][LIBRAW_AHD_TILE])(
             buffer + LIBRAW_AHD_TILE * LIBRAW_AHD_TILE * (ndir * 10 + 6));
 
-        for (int left = 3; left < width - 19; left += LIBRAW_AHD_TILE - 16)
         {
+            int left = 3 + (tile % tile_cols) * tile_step;
             int mrow = MIN(top + LIBRAW_AHD_TILE, height - 3);
             int mcol = MIN(left + LIBRAW_AHD_TILE, width - 3);
             for (int row = top; row < mrow; row++)
