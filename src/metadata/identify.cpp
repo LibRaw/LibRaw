@@ -1646,7 +1646,7 @@ void LibRaw::identify_process_dng_fields()
 			int csum[4] = { 0,0,0,0 }, ccount[4] = { 0,0,0,0 };
 			int i = 6 + shot_select;
 			for (unsigned row = 0; row < imgdata.color.dng_levels.dng_cblack[4]; row++)
-				for (unsigned col = 0; col < imgdata.color.dng_levels.dng_cblack[5]; col++)
+				for (unsigned col = 0; col < imgdata.color.dng_levels.dng_cblack[5] && i < LIBRAW_CBLACK_SIZE; col++)
 				{
 					csum[FC(row, col)] += imgdata.color.dng_levels.dng_cblack[i];
 					ccount[FC(row, col)]++;
@@ -1666,7 +1666,7 @@ void LibRaw::identify_process_dng_fields()
 			int i = 6;
 			for (unsigned row = 0; row < imgdata.color.dng_levels.dng_cblack[4]; row++)
 				for (unsigned col = 0; col < imgdata.color.dng_levels.dng_cblack[5]; col++)
-					for (unsigned q = 0; q < tiff_samples && q < 4; q++)
+					for (unsigned q = 0; q < tiff_samples && q < 4 && i < LIBRAW_CBLACK_SIZE; q++)
 					{
 						csum[q] += imgdata.color.dng_levels.dng_cblack[i];
 						ccount[q]++;
