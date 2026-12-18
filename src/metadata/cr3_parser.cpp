@@ -845,7 +845,10 @@ int LibRaw::parseCR3(UINT64 oAtomList,
           goto fin;
         }
 
-        current_track.stsc_data = (crx_sample_to_chunk_t*) calloc(entries * sizeof(crx_sample_to_chunk_t),1);
+		if(current_track.stsc_data)
+			current_track.stsc_data = (crx_sample_to_chunk_t*)realloc(current_track.stsc_data,entries * sizeof(crx_sample_to_chunk_t));
+		else
+			current_track.stsc_data = (crx_sample_to_chunk_t*) calloc(entries * sizeof(crx_sample_to_chunk_t),1);
         if(!current_track.stsc_data)
         {
           err =  -9;
@@ -898,7 +901,10 @@ int LibRaw::parseCR3(UINT64 oAtomList,
             err = -10;
             goto fin;
           }
-          current_track.sample_sizes = (int32_t*)calloc(entries * sizeof(int32_t),1);
+		  if(current_track.sample_sizes)
+            current_track.sample_sizes = (int32_t *)realloc(current_track.sample_sizes,entries * sizeof(int32_t));
+		  else
+			  current_track.sample_sizes = (int32_t*)calloc(entries * sizeof(int32_t),1);
           if (!current_track.sample_sizes)
           {
             err = -10;
@@ -922,7 +928,11 @@ int LibRaw::parseCR3(UINT64 oAtomList,
           err = -11;
           goto fin;
         }
-        current_track.chunk_offsets = (INT64*)calloc(entries * sizeof(int64_t),1);
+		if(current_track.chunk_offsets)
+			current_track.chunk_offsets = (INT64*)realloc(current_track.chunk_offsets,entries * sizeof(int64_t));
+		else
+			current_track.chunk_offsets = (INT64 *)calloc(entries * sizeof(int64_t), 1);
+
         if(!current_track.chunk_offsets)
         {
           err = -11;
