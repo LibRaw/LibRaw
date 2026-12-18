@@ -516,11 +516,57 @@ int LibRaw::parse_tiff_ifd(INT64 base)
         }
         break;
       case 0x002e: /*  46, JpgFromRaw */
-        if ((type != LIBRAW_EXIFTAG_TYPE_UNDEFINED) || (fgetc(ifp) != 0xff) || (fgetc(ifp) != 0xd8))
+      case 0x0127: /* 295, JpgFromRaw2: full-size preview on v5.0 RW2 (DC-G9 II, DC-S5 II, DC-GH7) */
+      {
+        if ((type != LIBRAW_EXIFTAG_TYPE_UNDEFINED) || (fgetc(ifp) != 0xff) ||
+            (fgetc(ifp) != 0xd8))
           break;
-        thumb_offset = ftell(ifp) - 2;
-        thumb_length = len;
-        break;
+        INT64 toff = ftell(ifp) - 2;
+        int tw = 0, th = 0;
+        struct jhead jh;
+        fseek(ifp, toff, SEEK_SET);
+        if (ljpeg_start(&jh, 1) && (unsigned)jh.wide < 0x10000 &&
+            (unsigned)jh.high < 0x10000)
+        {
+          tw = jh.wide;
+          th = jh.high;
+        }
+        // A file may carry several previews of different resolutions
+        // (e.g. 1920x1440 in 0x2e plus a full-size one in 0x127), so keep
+        // the largest as the default thumbnail instead of relying on tag
+        // order. If dimensions are unknown, compare the data size.
+        if (!thumb_length ||
+            ((tw && th && thumb_width && thumb_height)
+                 ? INT64(tw) * th > INT64(thumb_width) * thumb_height
+                 : len > thumb_length))
+        {
+          thumb_offset = toff;
+          thumb_length = len;
+          thumb_width = tw;
+          thumb_height = th;
+        }
+        // ... and expose every preview through imgdata.thumbs_list
+        if (imgdata.thumbs_list.thumbcount < LIBRAW_THUMBNAIL_MAXCOUNT)
+        {
+          int ti;
+          for (ti = 0; ti < imgdata.thumbs_list.thumbcount; ti++)
+            if (imgdata.thumbs_list.thumblist[ti].toffset == toff)
+              break;
+          if (ti == imgdata.thumbs_list.thumbcount)
+          {
+            libraw_thumbnail_item_t *t = &imgdata.thumbs_list.thumblist[ti];
+            t->tformat = LIBRAW_INTERNAL_THUMBNAIL_JPEG;
+            t->toffset = toff;
+            t->tlength = len;
+            t->tflip = 0xffff;
+            t->tmisc = (3 << 5) | 8;
+            t->twidth = tw;
+            t->theight = th;
+            imgdata.thumbs_list.thumbcount++;
+          }
+        }
+      }
+      break;
 
       case 0x0118: /* 280, Panasonic RW2 offset */
         if (type != LIBRAW_EXIFTAG_TYPE_LONG)
