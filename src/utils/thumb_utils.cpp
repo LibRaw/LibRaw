@@ -208,7 +208,10 @@ void LibRaw::kodak_thumb_loader()
     SWAP(S.height, S.width);
 
   if (T.thumb)
+  {
     free(T.thumb);
+    T.thumb = 0;
+  }
   T.thumb = (char *)calloc(S.width * S.height, P1.colors);
   T.tlength = S.width * S.height * P1.colors;
 
