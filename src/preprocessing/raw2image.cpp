@@ -449,9 +449,9 @@ int LibRaw::raw2image_ex(int do_subtract_black)
           int IO_fheight = IO_fwidth - 1;
 
           int row, col;
-          for (row = 0; row < S.height; row++)
+          for (row = 0; row < S.height && row + S.top_margin < S.raw_height; row++)
           {
-            for (col = 0; col < S.width; col++)
+            for (col = 0; col < S.width && col + S.left_margin < S.raw_width; col++)
             {
               unsigned r, c;
               if (libraw_internal_data.unpacker_data.fuji_layout)
