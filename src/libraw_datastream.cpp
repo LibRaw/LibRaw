@@ -556,11 +556,23 @@ int LibRaw_bigfile_datastream::seek(INT64 o, int whence)
 #if defined(_WIN32)
 #ifdef WIN32SECURECALLS
   return _fseeki64(f, o, whence);
+#elif defined(__MINGW32__)
+  return fseeko64(f, o, whence);
 #else
-  return fseek(f, (long)o, whence);
+  if (o < INT64(LONG_MIN))
+	 return fseek(f, LONG_MIN, whence);
+  else if(o> INT64(LONG_MAX))
+	return fseek(f, LONG_MAX, whence);
+  else
+	return fseek(f, (long)o, whence);
 #endif
 #elif (defined(__ANDROID__) && __ANDROID_API__ < 24)
-  return fseek(f, o, whence);
+  if (o < INT64(LONG_MIN))
+    return fseek(f, LONG_MIN, whence);
+  else if (o > INT64(LONG_MAX))
+    return fseek(f, LONG_MAX, whence);
+  else
+    return fseek(f, o, whence);
 #else
   return fseeko(f, o, whence);
 #endif
@@ -572,6 +584,8 @@ INT64 LibRaw_bigfile_datastream::tell()
 #if defined(_WIN32)
 #ifdef WIN32SECURECALLS
   return _ftelli64(f);
+#elif defined(__MINGW32__)
+  return ftello64(f);
 #else
   return ftell(f);
 #endif
