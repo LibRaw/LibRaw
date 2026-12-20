@@ -2799,7 +2799,11 @@ int LibRaw::nikonhe_decode_loop1_body(int i, int num_tiles, int tile_height, con
   nikonhe_decoder *dec = (nikonhe_decoder *)dec_ptr;
   nikonhe_image *img = &dec->img;
   tile_buf *tile_data = (tile_buf *)tile_array;
-  stage1_data dec_data(img->line_stride);
+  int stride = img->line_stride;
+  for (int i = 0; i < img->n_comp; i++)
+	  if (stride < img->semi_comp_chunks[i] * 8)
+		  stride = img->semi_comp_chunks[i] * 8;
+  stage1_data dec_data(stride);
   int tile_lines = i == num_tiles - 1 ? img->h_pix % tile_height : tile_height;
   return jpegxs_stage1_tile_decode(dec, i * tile_height, tile_lines, tile_data[i].in_buf, tile_data[i].in_len, &dec_data);
 }
