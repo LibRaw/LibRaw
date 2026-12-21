@@ -781,7 +781,7 @@ void LibRaw::hasselblad_load_raw()
             if (image)
             {
               urow = row - top_margin + (c & 1);
-              ucol = col - left_margin - ((c >> 1) & 1);
+              ucol = s - left_margin - ((c >> 1) & 1);
               ip = &image[urow * width + ucol][f];
               if (urow < height && ucol < width)
                 *ip = c < 4 ? upix : (*ip + upix) >> 1;
