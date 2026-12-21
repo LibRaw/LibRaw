@@ -776,7 +776,7 @@ void LibRaw::hasselblad_load_raw()
           {
             pred += diff[(s & 1) * tiff_samples + c];
             upix = pred >> sh & 0xffff;
-            if (raw_image && c == shot)
+            if (raw_image && raw_image != (ushort *)image && c == shot)
               RAW(row, s) = upix;
             if (image)
             {
