@@ -739,7 +739,7 @@ void LibRaw::hasselblad_load_raw()
   {
     back[4] = (int *)calloc(raw_width, 3 * sizeof **back);
     FORC3 back[c] = back[4] + c * raw_width;
-    cblack[6] >>= sh = tiff_samples > 1;
+    sh = 0;
     shot = LIM(shot_select, 1, tiff_samples) - 1;
     for (row = 0; row < raw_height; row++)
     {
@@ -764,7 +764,7 @@ void LibRaw::hasselblad_load_raw()
           pred = 0x8000 + load_flags;
           if (col)
             pred = back[2][s - 2];
-          if (col && row > 1)
+          if (col && row > 1 && tiff_samples == 1)
             switch (jh.psv)
             {
             case 11:
