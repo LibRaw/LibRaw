@@ -279,7 +279,7 @@ bool pana8_param_t::DecodeC8(pana8_bufio_t &bufio, unsigned int width, unsigned 
 				  if ((unsigned int)inqword >= jobsz_in_qwords)
 					  return false;
                   uint64_t inputqword = bufio.getQWord(inqword);
-				  pixbits = (inputqword >> bitportion) | bittail;
+				  pixbits = (bitportion == 64 ? 0 : (inputqword >> bitportion)) | bittail;
 				  uint32_t step = (bitportion == 0);
 				  if (!bitportion)
 					  bitportion = 64;
@@ -297,7 +297,7 @@ bool pana8_param_t::DecodeC8(pana8_bufio_t &bufio, unsigned int width, unsigned 
 			  uint32_t hc = huff_coeff[huff_index];
 			  int64_t v38 = pixbits << (((hc >> 16) & 0xffffu) & 0x1F);
 			  uint64_t v90 = (uint32_t)(huff_index - v37);
-			  int32_t v39 = (uint16_t)((uint64_t)v38 >> (((uint8_t)v37 - (uint8_t)huff_index)&63)) << ((huff_coeff[huff_index] >> 24) & 63);
+			  int32_t v39 = int32_t(uint64_t((uint16_t)((uint64_t)v38 >> (((uint8_t)v37 - (uint8_t)huff_index)&63))) << ((hc >> 24) & 63));
 
 			  if (huff_index - v37 <= 0)
 				  v39 &= 0xffff0000u;
@@ -307,7 +307,7 @@ bool pana8_param_t::DecodeC8(pana8_bufio_t &bufio, unsigned int width, unsigned 
 				  delta1 = (uint16_t)v39;
 			  else if (huff_index)
 			  {
-				  int32_t v40 = -1 << huff_index;
+				  int32_t v40 = int32_t(~0u << huff_index);
 				  if ((uint8_t)v37)
 					  delta1 = (uint16_t)v39 + v40;
 				  else
@@ -346,7 +346,7 @@ bool pana8_param_t::DecodeC8(pana8_bufio_t &bufio, unsigned int width, unsigned 
 #undef _LIM
 			  if (huff_index <= v37)
 				  v90 = 0LL;
-			  bittail = v38 << v90;
+			  bittail = int64_t(uint64_t(v38) << v90);
 			  bitportion = int32_t(v42 - v90);
 
 			  if (col_amp_3 == 3)
@@ -471,8 +471,8 @@ pana8_param_t::pana8_param_t(const pana8_tags_t &meta) : gammaTable(0)
     uint16_t v9 = hc & v8;
     if (uint32_t(v7) < hlow)
       v7 = ((huff_coeff[hindex] >> 16) & 0xFFFFu) & 0x1F;
-    hufftable2[hindex] = 0xFFFFULL << (64-hlow);
-    hufftable1[hindex] = (uint64_t)v9 << (64-hlow);
+    hufftable2[hindex] = hlow ? (0xFFFFULL << (64-hlow)) : 0xFFFFULL;
+    hufftable1[hindex] = hlow ? ((uint64_t)v9 << (64-hlow)) : (uint64_t)v9;
   }
 
   if (v7 < 17)
