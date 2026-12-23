@@ -625,7 +625,16 @@ void LibRaw::parse_raspberrypi()
 			case BRCM_BAYER_RAW8:
 				load_raw = &LibRaw::rpi_load_raw8;
 				//1 pixel per byte
-				raw_stride = ((header.h_width + header.padding_right) + 31)&(~31);
+				{
+					uint32_t raw_stride32_raw8 =
+						((uint32_t(header.h_width) + uint32_t(header.padding_right) + 31) & (~31));
+					if (raw_stride32_raw8 > 0xffff)
+					{
+						is_raw = 0;
+						return;
+					}
+					raw_stride = raw_stride32_raw8 & 0xffff;
+				}
 				width = header.h_width;
 				raw_height = height = header.h_height;
 				is_raw = 1;
@@ -688,7 +697,16 @@ void LibRaw::parse_raspberrypi()
 			case BRCM_BAYER_RAW16:
 				load_raw = &LibRaw::rpi_load_raw16;
 				//1 pixel per 2 bytes
-				raw_stride = (((header.h_width + header.padding_right) << 1) + 31)&(~31);
+				{
+					uint32_t raw_stride32_raw16 =
+						((((uint32_t(header.h_width) + uint32_t(header.padding_right)) << 1) + 31) & (~31));
+					if (raw_stride32_raw16 > 0xffff)
+					{
+						is_raw = 0;
+						return;
+					}
+					raw_stride = raw_stride32_raw16 & 0xffff;
+				}
 				width = header.h_width;
 				raw_height = height = header.h_height;
 				is_raw = 1;
