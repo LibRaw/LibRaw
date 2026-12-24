@@ -24,15 +24,28 @@ void LibRaw::Kodak_KDC_WBtags(int wb, int wbi)
   return;
 }
 
+/* getrealf() is unbounded for attacker-chosen tag types (RATIONAL up to
+   2^32-1, DOUBLE narrowing to inf), so converting a multiplier straight
+   to int is float-cast-overflow UB. Clamp instead; in-range values are
+   converted exactly as before. */
+static int kodak_wb_to_int(float v)
+{
+  if (!(v > 0.0f))
+    return 0;
+  if (v >= 2147483648.0f)
+    return INT_MAX;
+  return int(v);
+}
+
 void LibRaw::Kodak_DCR_WBtags(int wb, unsigned type, int wbi)
 {
   float mul[3] = {1.0f, 1.0f, 1.0f}, num, mul2;
   int c;
   FORC3 mul[c] = (num = getrealf(type)) <= 0.001f ? 1.0f : num;
-  icWBC[wb][1] = icWBC[wb][3] = int(mul[1]);
+  icWBC[wb][1] = icWBC[wb][3] = kodak_wb_to_int(mul[1]);
   mul2 = mul[1] * mul[1];
-  icWBC[wb][0] = int(mul2 / mul[0]);
-  icWBC[wb][2] = int(mul2 / mul[2]);
+  icWBC[wb][0] = kodak_wb_to_int(mul2 / mul[0]);
+  icWBC[wb][2] = kodak_wb_to_int(mul2 / mul[2]);
   if (wbi == wb)
     FORC4 cam_mul[c] = float(icWBC[wb][c]);
   return;
@@ -40,7 +53,8 @@ void LibRaw::Kodak_DCR_WBtags(int wb, unsigned type, int wbi)
 
 short LibRaw::KodakIllumMatrix(unsigned type, float *romm_camIllum)
 {
-  int c, j, romm_camTemp[9], romm_camScale[3];
+  int c, j, romm_camTemp[9];
+  long long romm_camScale[3]; /* sum of three SLONGs does not fit in int */
   if (tagtypeIs(LIBRAW_EXIFTAG_TYPE_SRATIONAL))
   {
     for (j = 0; j < 9; j++)
@@ -54,7 +68,7 @@ short LibRaw::KodakIllumMatrix(unsigned type, float *romm_camIllum)
       romm_camScale[c] = 0;
       for (j = 0; j < 3; j++)
       {
-        romm_camTemp[c * 3 + j] = get4();
+        romm_camTemp[c * 3 + j] = (int)(int32_t)get4();
         romm_camScale[c] += romm_camTemp[c * 3 + j];
       }
     }
