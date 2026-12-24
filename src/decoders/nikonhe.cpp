@@ -2752,9 +2752,9 @@ err_code_t calc_tile_data_offsets(
             {
                 // start of a new slice
                 len_slice = len_slice_ext;
-				size_t datalen = len_slice_ext + bofs;
-				if(datalen > dec->data_len - 3)
-                  return NIKONHE_GENERIC_ERROR;
+                if (dec->data_len < 6 || bofs > dec->data_len - 6 ||
+                    len_slice_ext > dec->data_len - 6 - bofs)
+                    return NIKONHE_GENERIC_ERROR;
                 uint16_t *fp = (uint16_t *)(dec->data_buf + len_slice_ext + bofs);
                 if (!fp)
                     return NIKONHE_GENERIC_ERROR;
@@ -2767,11 +2767,11 @@ err_code_t calc_tile_data_offsets(
                 len_slice_ext += 6;
             }
 
-			size_t dataoff = len_slice_ext + bofs;
-            if (dataoff > dec->data_len - 3)
-              return NIKONHE_GENERIC_ERROR;
+            if (dec->data_len < 3 || bofs > dec->data_len - 3 ||
+                len_slice_ext > dec->data_len - 3 - bofs)
+                return NIKONHE_GENERIC_ERROR;
 
-			const uint8_t* fp = dec->data_buf + len_slice_ext + bofs;
+            const uint8_t* fp = dec->data_buf + len_slice_ext + bofs;
 
             if (!fp)
                 return NIKONHE_GENERIC_ERROR;
@@ -2780,8 +2780,8 @@ err_code_t calc_tile_data_offsets(
                              ((fp[0] << 16) | (fp[1] << 8) | fp[2]);
         }
 
-		if(bofs + 6 > dec->data_len)
-          return NIKONHE_GENERIC_ERROR;
+        if (dec->data_len < 6 || bofs > dec->data_len - 6 || len_slice_ext < 6)
+            return NIKONHE_GENERIC_ERROR;
 
         tile_in_data[i].in_buf= dec->data_buf + bofs + 6;
         if (!tile_in_data[i].in_buf)
