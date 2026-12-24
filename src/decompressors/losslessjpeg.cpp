@@ -94,6 +94,11 @@ void LibRaw_LjpegDecompressor::initialize(bool dngbug, bool csfix)
           {
             predictor = (val >> 8) & 0xff;
             point_transform = val & 0xff;
+            if (point_transform >= sof.precision)
+            {
+              state = State::InvalidSOS;
+              return;
+            }
           }
           else
           {
