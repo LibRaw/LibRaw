@@ -330,7 +330,7 @@ void LibRaw::parse_rollei()
              &imgdata.sizes.raw_inset_crops[0].cheight);
     }
   } while (strncmp(line, "EOHD", 4));
-  data_offset = thumb_offset + thumb_width * thumb_height * 2;
+  data_offset = thumb_offset + INT64(thumb_width) * thumb_height * 2;
   t.tm_year -= 1900;
   t.tm_mon -= 1;
   if (mktime(&t) > 0)
