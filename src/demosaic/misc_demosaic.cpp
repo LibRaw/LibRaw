@@ -76,6 +76,12 @@ void LibRaw::pre_interpolate()
         }
       free(image);
       image = img;
+      /* The rebuilt image is now width x height; keep iwidth/iheight
+         in sync so later stages see the true buffer size
+         (xtrans_interpolate() allocates its scratch buffer from
+         iwidth/iheight but indexes it with the width stride). */
+      iwidth = width;
+      iheight = height;
       shrink = 0;
     }
   }
