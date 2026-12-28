@@ -99,7 +99,7 @@ static const char *Hasselblad_SensorEnclosures[] = {
   const char *ps;
   char *eos;
   int c;
-  int nPix = raw_width*raw_height;
+  INT64 nPix = INT64(raw_width) * INT64(raw_height);
   int add_MP_toName = 1;
   int norm_model_isSet = 0;
 

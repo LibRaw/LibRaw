@@ -305,7 +305,10 @@ int LibRaw::unpack_thumb(void)
           return LIBRAW_NO_THUMBNAIL;  // 8-bit thumb, but parsed for more
                                              // bits
         THUMB_SIZE_CHECKWH(T.twidth, T.theight);
-        int t_length = T.twidth * T.theight * t_colors;
+        INT64 t_length64 = INT64(T.twidth) * INT64(T.theight) * INT64(t_colors);
+        if (t_length64 > 1024LL * 1024LL * LIBRAW_MAX_THUMBNAIL_MB)
+          return LIBRAW_UNSUPPORTED_THUMBNAIL;
+        int t_length = int(t_length64);
 
         if (T.tlength &&
             (int)T.tlength < t_length) // try to find tiff ifd with needed offset
@@ -398,8 +401,15 @@ int LibRaw::unpack_thumb(void)
 
 		THUMB_SIZE_CHECKWH(T.twidth, (INT64(T.theight)*INT64(o_bps)));
 
-		int o_length = T.twidth * T.theight * t_colors * o_bps;
-        int i_length = T.twidth * T.theight * t_colors * 2;
+		INT64 o_length64 =
+            INT64(T.twidth) * INT64(T.theight) * INT64(t_colors) * INT64(o_bps);
+        INT64 i_length64 =
+            INT64(T.twidth) * INT64(T.theight) * INT64(t_colors) * 2LL;
+        if (o_length64 > 1024LL * 1024LL * LIBRAW_MAX_THUMBNAIL_MB ||
+            i_length64 > 1024LL * 1024LL * LIBRAW_MAX_THUMBNAIL_MB)
+          return LIBRAW_UNSUPPORTED_THUMBNAIL;
+        int o_length = int(o_length64);
+        int i_length = int(i_length64);
 
 		THUMB_SIZE_CHECKTNZ(o_length);
         THUMB_SIZE_CHECKTNZ(i_length);
