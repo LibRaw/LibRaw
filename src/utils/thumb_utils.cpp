@@ -25,7 +25,7 @@ void LibRaw::dng_ycbcr_thumb_loader()
 void LibRaw::kodak_thumb_loader()
 {
   INT64 est_datasize =
-      T.theight * T.twidth / 3; // is 0.3 bytes per pixel good estimate?
+      INT64(T.theight) * T.twidth / 3; // is 0.3 bytes per pixel good estimate?
   if (ID.toffset < 0)
     throw LIBRAW_EXCEPTION_IO_CORRUPT;
 
@@ -274,16 +274,16 @@ int LibRaw::thumbOK(INT64 maxsz)
   INT64 fsize = ID.input->size();
   if (fsize > 0xffffffffU && load_raw != &LibRaw::crxLoadRaw)
     return 0; // No thumb for raw > 4Gb-1
-  int tsize = 0;
+  INT64 tsize = 0;
   int tcol = (T.tcolors > 0 && T.tcolors < 4) ? T.tcolors : 3;
   if (Tformat == LIBRAW_INTERNAL_THUMBNAIL_DNG_YCBCR)
 	  return 0; // Temp: unless we get correct DNG w/ YCBCR preview
   else if (Tformat == LIBRAW_INTERNAL_THUMBNAIL_JPEG)
     tsize = T.tlength;
   else if (Tformat == LIBRAW_INTERNAL_THUMBNAIL_PPM)
-    tsize = tcol * T.twidth * T.theight;
+    tsize = INT64(tcol) * T.twidth * T.theight;
   else if (Tformat == LIBRAW_INTERNAL_THUMBNAIL_PPM16)
-    tsize = tcol * T.twidth * T.theight *
+    tsize = INT64(tcol) * T.twidth * T.theight *
             ((imgdata.rawparams.options & LIBRAW_RAWOPTIONS_USE_PPM16_THUMBS) ? 2 : 1);
 #ifdef USE_X3FTOOLS
   else if (Tformat == LIBRAW_INTERNAL_THUMBNAIL_X3F)

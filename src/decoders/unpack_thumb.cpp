@@ -399,10 +399,11 @@ int LibRaw::unpack_thumb(void)
 		THUMB_SIZE_CHECKWH(T.twidth, (INT64(T.theight)*INT64(o_bps)));
 
 		int o_length = T.twidth * T.theight * t_colors * o_bps;
-        int i_length = T.twidth * T.theight * t_colors * 2;
 
 		THUMB_SIZE_CHECKTNZ(o_length);
-        THUMB_SIZE_CHECKTNZ(i_length);
+        THUMB_SIZE_CHECKTNZ(INT64(T.twidth) * T.theight * t_colors * 2);
+
+        int i_length = T.twidth * T.theight * t_colors * 2;
 
         ushort *t_thumb = (ushort *)calloc(i_length, 1);
         ID.input->read(t_thumb, 1, i_length);
