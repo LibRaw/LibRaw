@@ -324,7 +324,7 @@ void LibRaw::rpi_load_raw12()
 	for (row = 0; row < raw_height; row++) {
 		if (fread(data + dwide, 1, dwide, ifp) < dwide) derror();
 		FORC(dwide) data[c] = data[dwide + (c ^ rev)];
-		for (dp = data, col = 0; col < raw_width; dp += 3, col += 2)
+		for (dp = data, col = 0; col < raw_width && col < dwide * 2 / 3; dp += 3, col += 2)
 			FORC(2) RAW(row, col + c) = (dp[c] << 4) | (dp[2] >> (c << 2) & 0xF);
 	}
 	free(data);
@@ -355,7 +355,7 @@ void LibRaw::rpi_load_raw14()
 	for (row = 0; row < raw_height; row++) {
 		if (fread(data + dwide, 1, dwide, ifp) < dwide) derror();
 		FORC(dwide) data[c] = data[dwide + (c ^ rev)];
-		for (dp = data, col = 0; col < raw_width; dp += 7, col += 4) {
+		for (dp = data, col = 0; col < raw_width && col < dwide * 4 / 7; dp += 7, col += 4) {
 			RAW(row, col + 0) = (dp[0] << 6) | (dp[4] >> 2);
 			RAW(row, col + 1) = (dp[1] << 6) | ((dp[4] & 0x3) << 4) | ((dp[5] & 0xf0) >> 4);
 			RAW(row, col + 2) = (dp[2] << 6) | ((dp[5] & 0xf) << 2) | ((dp[6] & 0xc0) >> 6);

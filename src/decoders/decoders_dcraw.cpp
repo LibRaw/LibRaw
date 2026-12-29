@@ -1027,7 +1027,8 @@ void LibRaw::nokia_load_raw()
       if (fread(data.data() + dwide, 1, dwide, ifp) < dwide)
           derror();
       FORC(dwide) data[c] = data[dwide + (c ^ rev)];
-      for (dp = data.data(), col = 0; col < raw_width; dp += 5, col += 4)
+      for (dp = data.data(), col = 0; col < raw_width && col < dwide * 4 / 5;
+           dp += 5, col += 4)
           FORC4 RAW(row, col + c) = (dp[c] << 2) | (dp[4] >> (c << 1) & 3);
   }
   maximum = 0x3ff;
