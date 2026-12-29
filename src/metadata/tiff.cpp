@@ -573,7 +573,8 @@ int LibRaw::parse_tiff_ifd(INT64 base)
       parse_tiff_ifd(base);
       break;
     case 0x00fe: /* NewSubfileType */
-      tiff_ifd[ifd].newsubfiletype = int(getreal(type));
+      num = getreal(type);
+      tiff_ifd[ifd].newsubfiletype = int(LIM(num, double(INT_MIN), double(INT_MAX)));
       break;
     case 0x0100: /* 256, ImageWidth */
     case 0xf001: /* 61441, Fuji RAF RawImageFullWidth */
@@ -1305,8 +1306,8 @@ int LibRaw::parse_tiff_ifd(INT64 base)
         for (i = 0; i < 4 && i < (int)len; i++)
         {
           tiff_ifd[ifd].dng_levels.dng_fcblack[i] = getrealf(type);
-          tiff_ifd[ifd].dng_levels.dng_cblack[i] = cblack[i] =
-              unsigned(tiff_ifd[ifd].dng_levels.dng_fcblack[i] + 0.5f);
+          tiff_ifd[ifd].dng_levels.dng_cblack[i] = cblack[i] = unsigned(
+              LIM(tiff_ifd[ifd].dng_levels.dng_fcblack[i] + 0.5f, 0.f, 65535.f));
         }
         // Record len in last cblack field
         tiff_ifd[ifd].dng_levels.dng_cblack[LIBRAW_CBLACK_SIZE - 1] = len;
@@ -1323,8 +1324,8 @@ int LibRaw::parse_tiff_ifd(INT64 base)
         for (i = 0; i < (int)len && i < LIBRAW_CBLACK_SIZE - 7; i++)
         {
           tiff_ifd[ifd].dng_levels.dng_fcblack[i + 6] = getrealf(type);
-          tiff_ifd[ifd].dng_levels.dng_cblack[i + 6] = cblack[i + 6] =
-              unsigned(tiff_ifd[ifd].dng_levels.dng_fcblack[i + 6] + 0.5f);
+          tiff_ifd[ifd].dng_levels.dng_cblack[i + 6] = cblack[i + 6] = unsigned(
+              LIM(tiff_ifd[ifd].dng_levels.dng_fcblack[i + 6] + 0.5f, 0.f, 65535.f));
         }
       }
       else if ((cblack[4] * cblack[5] < 2) && len == 1)
@@ -1332,7 +1333,7 @@ int LibRaw::parse_tiff_ifd(INT64 base)
         tiff_ifd[ifd].dng_levels.parsedfields |= LIBRAW_DNGFM_BLACK;
         tiff_ifd[ifd].dng_levels.dng_fblack = getrealf(type);
         black = tiff_ifd[ifd].dng_levels.dng_black =
-            unsigned(tiff_ifd[ifd].dng_levels.dng_fblack);
+            unsigned(LIM(tiff_ifd[ifd].dng_levels.dng_fblack, 0.f, 65535.f));
       }
       else if (cblack[4] * cblack[5] * tiff_ifd[ifd].samples <= len && ((cblack[4] * cblack[5]* tiff_ifd[ifd].samples) < LIBRAW_CBLACK_SIZE - 7))
       {
@@ -1340,7 +1341,8 @@ int LibRaw::parse_tiff_ifd(INT64 base)
         FORC(int(cblack[4] * cblack[5] * tiff_ifd[ifd].samples))
         {
           tiff_ifd[ifd].dng_levels.dng_fcblack[6 + c] = getrealf(type);
-          cblack[6 + c] = unsigned(tiff_ifd[ifd].dng_levels.dng_fcblack[6 + c]);
+          cblack[6 + c] = unsigned(
+              LIM(tiff_ifd[ifd].dng_levels.dng_fcblack[6 + c], 0.f, 65535.f));
         }
         black = 0;
         FORC4
@@ -1367,7 +1369,8 @@ int LibRaw::parse_tiff_ifd(INT64 base)
 		  INT64 sum = 0, count = 0;
 		  FORC(len)
 		  {
-			  sum += getrealf(type);
+			  num = getrealf(type);
+			  sum += INT64(LIM(num, -65535.0, 65535.0));
 			  count++;
 		  }
 		  int bval = sum / count;
@@ -1386,9 +1389,10 @@ int LibRaw::parse_tiff_ifd(INT64 base)
         num += getreal(type);
       if (len > 0)
       {
-        black += unsigned(num / len + 0.5);
-        tiff_ifd[ifd].dng_levels.dng_fblack += float(num / len);
-        tiff_ifd[ifd].dng_levels.dng_black += unsigned(num / len + 0.5);
+        num = LIM(num / len, -65535.0, 65535.0);
+        black += unsigned(int(num + 0.5));
+        tiff_ifd[ifd].dng_levels.dng_fblack += float(num);
+        tiff_ifd[ifd].dng_levels.dng_black += unsigned(int(num + 0.5));
         tiff_ifd[ifd].dng_levels.parsedfields |= LIBRAW_DNGFM_BLACK;
       }
       break;
@@ -1415,8 +1419,10 @@ int LibRaw::parse_tiff_ifd(INT64 base)
       if (len == 2)
       {
         tiff_ifd[ifd].dng_levels.parsedfields |= LIBRAW_DNGFM_CROPORIGIN;
-        tiff_ifd[ifd].dng_levels.default_crop[0] = ushort(getreal(type));
-        tiff_ifd[ifd].dng_levels.default_crop[1] = ushort(getreal(type));
+        num = getreal(type);
+        tiff_ifd[ifd].dng_levels.default_crop[0] = ushort(LIM(num, 0.0, 65535.0));
+        num = getreal(type);
+        tiff_ifd[ifd].dng_levels.default_crop[1] = ushort(LIM(num, 0.0, 65535.0));
         if (!strncasecmp(make, "SONY", 4))
         {
           imgdata.sizes.raw_inset_crops[0].cleft =
@@ -1431,8 +1437,10 @@ int LibRaw::parse_tiff_ifd(INT64 base)
       if (len == 2)
       {
         tiff_ifd[ifd].dng_levels.parsedfields |= LIBRAW_DNGFM_CROPSIZE;
-        tiff_ifd[ifd].dng_levels.default_crop[2] = ushort(getreal(type));
-        tiff_ifd[ifd].dng_levels.default_crop[3] = ushort(getreal(type));
+        num = getreal(type);
+        tiff_ifd[ifd].dng_levels.default_crop[2] = ushort(LIM(num, 0.0, 65535.0));
+        num = getreal(type);
+        tiff_ifd[ifd].dng_levels.default_crop[3] = ushort(LIM(num, 0.0, 65535.0));
         if (!strncasecmp(make, "SONY", 4))
         {
           imgdata.sizes.raw_inset_crops[0].cwidth =

@@ -301,6 +301,7 @@ void LibRaw::parseOlympus_ImageProcessing(unsigned tag, unsigned type,
   int i, c, wb[4], nWB, tWB, wbG;
   ushort CT;
   short sorder;
+  double dval;
 
   if ((tag == 0x0100) && (dng_writer == nonDNG))
   {
@@ -481,8 +482,10 @@ void LibRaw::parseOlympus_ImageProcessing(unsigned tag, unsigned type,
   }
   else if ((tag == 0x0805) && (len == 2))
   {
-    imOly.SensorCalibration[0] = int(getreal(type));
-    imOly.SensorCalibration[1] = int(getreal(type));
+    dval = getreal(type);
+    imOly.SensorCalibration[0] = int(LIM(dval, double(INT_MIN), double(INT_MAX)));
+    dval = getreal(type);
+    imOly.SensorCalibration[1] = int(LIM(dval, double(INT_MIN), double(INT_MAX)));
     if ((dng_writer == nonDNG) && (OlyID != OlyID_XZ_1))
       FORC4 imgdata.color.linear_max[c] = imOly.SensorCalibration[0];
   }

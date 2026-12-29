@@ -28,6 +28,7 @@ unsigned wb_table1 [] = {
   unsigned entries, tag, type, len;
   INT64 save;
   unsigned i;
+  double dval;
 
   entries = get2();
   if (entries > 1000)
@@ -54,9 +55,12 @@ unsigned wb_table1 [] = {
       const unsigned tblsz = (sizeof wb_table1 / sizeof wb_table1[0]);
       if ((len >= tblsz) && (len%3 == 0) && len/3 <= tblsz) {
         for (i=0; i<(len/3); i++) {
-          icWBC[wb_table1[i]][0] = (int)(getreal(type)*10000.0);
-          icWBC[wb_table1[i]][1] = icWBC[wb_table1[i]][3] = (int)(getreal(type)*10000.0);
-          icWBC[wb_table1[i]][2] = (int)(getreal(type)*10000.0);
+          dval = getreal(type)*10000.0;
+          icWBC[wb_table1[i]][0] = (int)LIM(dval, double(INT_MIN), double(INT_MAX));
+          dval = getreal(type)*10000.0;
+          icWBC[wb_table1[i]][1] = icWBC[wb_table1[i]][3] = (int)LIM(dval, double(INT_MIN), double(INT_MAX));
+          dval = getreal(type)*10000.0;
+          icWBC[wb_table1[i]][2] = (int)LIM(dval, double(INT_MIN), double(INT_MAX));
         }
       }
     }
