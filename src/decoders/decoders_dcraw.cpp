@@ -277,6 +277,31 @@ void LibRaw::canon_load_raw()
   FORC(2) free(huff[c]);
 }
 
+// to not change public LibRaw signature
+static ushort *make_decoder_ref_checked(libraw_memmgr& mgr, const uchar **source, const uchar *limit)
+{
+  int max, len, h, i, j;
+  const uchar *count;
+  ushort *huff;
+
+  count = (*source += 16) - 17;
+  for (max = 16; max && !count[max]; max--)
+    ;
+  huff = (ushort *)mgr.calloc(1 + (1 << max), sizeof *huff);
+  huff[0] = max;
+  for (h = len = 1; len <= max; len++)
+	  for (i = 0; i < count[len]; i++, ++*source)
+	  {
+        if (*source >= limit)
+          break;
+        for (j = 0; j < 1 << (max - len); j++)
+          if (h <= 1 << max)
+            huff[h++] = len << 8 | **source;
+	  }
+  return huff;
+}
+
+
 int LibRaw::ljpeg_start(struct jhead *jh, int info_only)
 {
   ushort c, tag, len;
@@ -321,7 +346,7 @@ int LibRaw::ljpeg_start(struct jhead *jh, int info_only)
       if (info_only)
         break;
       for (dp = data; dp < data + len && !((c = *dp++) & -20);)
-        jh->free[c] = jh->huff[c] = make_decoder_ref(&dp);
+        jh->free[c] = jh->huff[c] = make_decoder_ref_checked(memmgr, &dp, data + data_buffer.size());
       break;
     case 0xffda: // start of scan
       jh->psv = data[1 + data[0] * 2];
