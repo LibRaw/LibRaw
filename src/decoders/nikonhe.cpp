@@ -72,7 +72,7 @@ it under the terms of the one of two licenses as you choose:
 enum err_code_t : int32_t
 {
     NIKONHE_SUCCESS = 0,
-	NIKONHE_GENERIC_ERROR = 1,
+	NIKONHE_GENERIC_ERROR = -1,
 };
 
 enum jpeg_xs_header_tags : uint16_t
@@ -1315,6 +1315,7 @@ int jpeg_xs_parse_file_header(nikonhe_image *img, const void *hdr, int64_t len)
     const jpegxs_pih_t *picture_data = (const jpegxs_pih_t *)&data[index];
     index += 24;
     if (picture_data->width_precinct
+        || picture_data->n_components != 4 // nikonhe_decode_loop2_body() reads four planes
         || picture_data->n_coef_per_code_group != 4
         || picture_data->n_code_group_per_sig_group != 8
         || picture_data->bits_bitplane_raw != 4
@@ -1541,11 +1542,10 @@ int jpeg_xs_parse_file_header(nikonhe_image *img, const void *hdr, int64_t len)
     }
     img->w_pix /= 2;
     img->h_pix /= 2;
-    if (img->n_comp > 4
-        || img->n_comp < 1
-        || img->h_lvl > 6
+    if (img->h_lvl > 6
         || img->v_lvl > 3
         || img->v_lvl < 2
+        || img->h_lvl < img->v_lvl
         || img->slh_pix < 1
         || img->slh_pix > 64
         || img->depth > 16
@@ -2753,7 +2753,7 @@ err_code_t calc_tile_data_offsets(
                 // start of a new slice
                 len_slice = len_slice_ext;
 				size_t datalen = len_slice_ext + bofs;
-				if(datalen > dec->data_len - 3)
+				if(datalen > dec->data_len - 6)
                   return NIKONHE_GENERIC_ERROR;
                 uint16_t *fp = (uint16_t *)(dec->data_buf + len_slice_ext + bofs);
                 if (!fp)
@@ -2780,7 +2780,8 @@ err_code_t calc_tile_data_offsets(
                              ((fp[0] << 16) | (fp[1] << 8) | fp[2]);
         }
 
-		if(bofs + 6 > dec->data_len)
+		// the loop doesn't check the last precinct's length
+		if(bofs + len_slice_ext > dec->data_len)
           return NIKONHE_GENERIC_ERROR;
 
         tile_in_data[i].in_buf= dec->data_buf + bofs + 6;
@@ -2999,10 +3000,12 @@ static err_code_t probe_image(
 void LibRaw::nikon_he_load_raw()
 {
     if (libraw_internal_data.unpacker_data.data_size < 100 ||
+            libraw_internal_data.unpacker_data.data_size > INT_MAX - 8 || // read() returns an int
             libraw_internal_data.unpacker_data.data_size > INT64(imgdata.sizes.raw_width) * INT64(imgdata.sizes.raw_height) * 4ULL) // 4bytes/pix limit
         throw LIBRAW_EXCEPTION_IO_BADFILE;
 
-    std::vector<uint8_t> rawdata(libraw_internal_data.unpacker_data.data_size);
+    // 8 more bytes: bitstream_reader loads whole words, also at the end of the data
+    std::vector<uint8_t> rawdata(libraw_internal_data.unpacker_data.data_size + 8);
     int bytes =
             libraw_internal_data.internal_data.input->read(rawdata.data(), 1, libraw_internal_data.unpacker_data.data_size);
     if (bytes < libraw_internal_data.unpacker_data.data_size)
