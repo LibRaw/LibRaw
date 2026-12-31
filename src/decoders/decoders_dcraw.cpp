@@ -862,6 +862,12 @@ void LibRaw::nikon_read_curve()
   }
   else if (ver0 != 0x46 && csize <= 0x4001)
     read_shorts(curve, max = csize);
+
+  if (max > 0)
+	  for (i = max; i <= 0x4000; i++)
+		  curve[i] = curve[max - 1];
+  else
+	  memset(curve, 0, sizeof(curve));
 }
 
 void LibRaw::nikon_load_raw()
