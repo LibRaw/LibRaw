@@ -993,6 +993,7 @@ static const char *static_camera_list[] = {
 	"Panasonic DMC-ZS100 / ZS110, DMC-TZ100 / TZ101 / TZ110, DMC-TX1",
 	"Panasonic DC-ZS200 / ZS220, DC-TZ200 / TZ202 / TZ220, DC-TX2",
 	"Panasonic DC-ZS200D / ZS220D, DC-TZ200D / TZ202D / TZ220D",
+	"Panasonic DC-ZS300, DC-TZ300, DC-TX3",
 	"PARROT Anafi",
 	"PARROT Bebop 2",
 	"PARROT Bebop Drone",
