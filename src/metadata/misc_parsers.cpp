@@ -437,7 +437,7 @@ int LibRaw::parse_jpeg(INT64 offset)
     }
     order = get2();
     hlen = get4();
-    if (get4() == 0x48454150 && (save + INT64(hlen)) >= 0 &&
+    if (get4() == 0x48454150 && hlen >= 0 && hlen <= len &&
         (save + INT64(hlen)) <= ifp->size()) /* "HEAP" */
     {
       parse_ciff(save + hlen, len - hlen, 0);
