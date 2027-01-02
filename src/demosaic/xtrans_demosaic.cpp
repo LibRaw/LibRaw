@@ -173,8 +173,14 @@ void LibRaw::xtrans_interpolate(int passes)
 
   size_t buffer_size = LIBRAW_AHD_TILE * LIBRAW_AHD_TILE * (ndir * 11 + 6);
   char** buffers = malloc_omp_buffers(buffer_count, buffer_size);
-  INT64 allocate_sz = (INT64(iheight) + 6) * (INT64(iwidth) + 6) * sizeof(ushort)*4LL;
+
+  // xtrans_interpolate always operate with full-sized image, this image is allocated at
+  // a) raw2image_ex with iwidth/iheight + extra dimensions, but iwidth/iheight may be 1/2 of width/height if shrink is non-zero
+  // b) but for shrink!=0 and half_size = 0: image is reallocated w/ full size, so allocation based on width/height is correct
+
+  INT64 allocate_sz = (INT64(height) + 6) * (INT64(width) + 6) * sizeof(ushort)*4LL;
     ushort (*destimage)[4] = (ushort(*)[4])calloc(allocate_sz, 1);
+
   // For border interpolate: keep original pixels
   memmove(destimage,image,allocate_sz);
 
